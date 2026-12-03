@@ -183,3 +183,21 @@ def test_opening_the_same_album_twice_at_once_does_not_fail(client, admin):
         answers = list(pool.map(lambda _: client.post("/admin/trips/1/album", headers=admin), range(2)))
     assert [a.status_code for a in answers] == [200, 200]
     assert answers[0].json()["slug"] == answers[1].json()["slug"]
+
+
+def test_all_photos_come_in_one_zip_named_after_the_trip(client, admin):
+    import zipfile
+
+    client.post("/admin/trips/1/album", headers=admin)
+    first = upload(client, admin, data=jpeg(color=(10, 20, 30))).json()
+    upload(client, admin, data=jpeg(color=(200, 20, 30)))
+    assert client.get("/public/albums/krayova-2026-11-14/zip").status_code == 404
+    client.post("/admin/trips/1/publish", headers=admin)
+
+    response = client.get("/public/albums/krayova-2026-11-14/zip")
+    assert response.status_code == 200
+    assert 'filename="enev-krayova-2026-11-14.zip"' in response.headers["content-disposition"]
+    archive = zipfile.ZipFile(BytesIO(response.content))
+    assert archive.namelist() == ["enev-krayova-2026-11-14-001.jpg", "enev-krayova-2026-11-14-002.jpg"]
+    assert archive.read("enev-krayova-2026-11-14-001.jpg") == client.get(first["url"]).content
+    assert client.get("/admin/trips/1", headers=admin).json()["stats"]["downloads"] == 2

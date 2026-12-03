@@ -95,3 +95,16 @@ export function errorText(error, t) {
   if (error?.status === 429) return t('errTooMany', { min: Math.max(1, Math.ceil((error.retryAfter || 60) / 60)) })
   return t('errGeneric')
 }
+
+// ---- public ------------------------------------------------------------------
+
+export const SITE_URL = 'https://enevgroup.com'
+export const FACEBOOK_URL = 'https://www.facebook.com/61552152119294/'
+
+export const gallery = {
+  albums: () => request('/public/albums', { auth: false }),
+  album: (slug) => request(`/public/albums/${encodeURIComponent(slug)}`, { auth: false }),
+  count: (slug, what) => request(`/public/albums/${encodeURIComponent(slug)}/${what}`, { method: 'POST', auth: false }).catch(() => null),
+  downloadUrl: (photoId) => `${BASE}/public/photos/${photoId}/download`,
+  zipUrl: (slug) => `${BASE}/public/albums/${encodeURIComponent(slug)}/zip`,
+}

@@ -5,6 +5,8 @@ import { t, useLang } from './i18n.js'
 import Login from './admin/Login.jsx'
 import Trips from './admin/Trips.jsx'
 import Album from './admin/Album.jsx'
+import Home from './public/Home.jsx'
+import AlbumPage from './public/AlbumPage.jsx'
 
 function AdminApp() {
   const path = usePath()
@@ -26,15 +28,11 @@ function AdminApp() {
   return <Trips />
 }
 
-// The public map and albums come in the next step
-function ComingSoon() {
-  return (
-    <section className="soon">
-      <img src="/logo-192.png" alt="" width="96" height="96" />
-      <h1>{t('brandName')}</h1>
-      <p className="hand">{t('soon')}</p>
-    </section>
-  )
+function PublicApp({ path }) {
+  if (path === '/') return <Home />
+  const album = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path)
+  if (album) return <AlbumPage key={album[1]} slug={album[1]} />
+  return <AlbumPage slug="" />
 }
 
 export default function App() {
@@ -43,8 +41,8 @@ export default function App() {
   const lang = useLang()
   const admin = path === '/admin' || path.startsWith('/admin/')
   return (
-    <main className={admin ? 'app admin' : 'app'} key={lang}>
-      {admin ? <AdminApp /> : <ComingSoon />}
+    <main className={admin ? 'app admin' : 'app public'} key={lang}>
+      {admin ? <AdminApp /> : <PublicApp path={path} />}
     </main>
   )
 }

@@ -24,6 +24,6 @@ Approved sketches are in [`docs/design/kartinki/ekrani`](docs/design/kartinki/ek
 - [x] Database schema, limited role, first API routes and tests
 - [x] Upload, logo and map position (files kept locally until Cloudflare R2)
 - [x] Admin screens (phone first, BG / EN)
-- [ ] Public gallery
+- [x] Public gallery: map, satellite arrival, album, full-screen photo, single and ZIP downloads, sharing
 - [ ] Facebook previews, BG / EN, phone check
 - [ ] Deployment and domain

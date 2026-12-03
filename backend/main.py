@@ -9,12 +9,13 @@ dates – and never changed. Everything the gallery writes goes to APP tables.
 Photo files go to `storage` (a folder for now, Cloudflare R2 when live).
 """
 import uuid
+import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -542,3 +543,63 @@ def download_photo(photo_id: uuid.UUID):
         raise HTTPException(status_code=404, detail="Photo not found")
     name = f"enev-{row['slug']}-{row['place_in_album'] + 1:03}.jpg"
     return FileResponse(storage.file(row["file_key"]), media_type="image/jpeg", filename=name)
+
+
+class _Chunks:
+    """A write-only file for ZipFile that hands out what was written."""
+
+    def __init__(self):
+        self.parts: list[bytes] = []
+
+    def write(self, data: bytes) -> int:
+        self.parts.append(bytes(data))
+        return len(data)
+
+    def flush(self) -> None:
+        pass
+
+    def take(self) -> bytes:
+        data, self.parts = b"".join(self.parts), []
+        return data
+
+
+@app.get("/public/albums/{slug}/zip")
+def download_album(slug: str):
+    """Every photo of the album in one ZIP, sent while it is being made, so
+    neither the server nor the phone has to hold it all. Each photo in it
+    counts as one download."""
+    with get_connection() as connection:
+        album = connection.execute(
+            f"SELECT trip_id FROM {APP}.albums WHERE slug = %s AND status = 'published'", (slug,)
+        ).fetchone()
+        if album is None:
+            raise HTTPException(status_code=404, detail="Album not found")
+        rows = connection.execute(
+            f"""
+            UPDATE {APP}.photos SET download_count = download_count + 1
+            WHERE trip_id = %s RETURNING file_key, position, created_at
+            """,
+            (album["trip_id"],),
+        ).fetchall()
+    rows.sort(key=lambda r: (r["position"], r["created_at"]))
+    keys = [r["file_key"] for r in rows]
+
+    def stream():
+        out = _Chunks()
+        # Photos are JPEG already; packing them again would only cost time
+        with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_STORED) as archive:
+            for number, key in enumerate(keys, start=1):
+                path = storage.file(key)
+                if not path.exists():
+                    continue
+                with path.open("rb") as source, archive.open(f"enev-{slug}-{number:03}.jpg", "w") as target:
+                    while chunk := source.read(256 * 1024):
+                        target.write(chunk)
+                        yield out.take()
+        yield out.take()
+
+    return StreamingResponse(
+        stream(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="enev-{slug}.zip"'},
+    )

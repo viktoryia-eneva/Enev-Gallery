@@ -40,8 +40,10 @@ Read this file at the start of every session. It is the project map and the rule
 | `backend/config.py` | Reads settings from the environment or `backend/local-secrets.txt` |
 | `backend/tests/` | Tests; the database ones run on the TEST Supabase project only (`gallery_pytest*` schemas) |
 | `backend/demo_db.py`, `run_demo.py` | Made-up demo trips on the TEST project (`gallery_demo*` schemas) and the API on them (port 8003, login admin@demo.test, password `GALLERY_DEMO_PASSWORD` in local-secrets.txt) |
-| `frontend/` | The web app (React + Vite, port 5175). `/admin` is the aunt's app; the public map comes next |
+| `frontend/` | The web app (React + Vite, port 5175). `/admin` is the aunt's app, `/` the map, `/<slug>` a trip's album, `/?trip=<slug>` lands over that town |
 | `frontend/src/admin/` | Admin screens: `Login`, `Trips` (finished trips), `Album` (upload, cover, place, publish, link); `uploads.js` shrinks photos on the phone and sends two at a time |
+| `frontend/src/public/` | Public side: `Home` (full-screen map), `AlbumPage` (`/<slug>`: album on top, map below, next trips), `GalleryMap` (polaroids stacked by their real size, satellite arrival), `Lightbox`, `mapStyle.js` (gold-and-teal recolour, labels in BG / EN, hidden region and road labels), `share.js` |
+| `backend/demo_photos.py` | Fills the demo trips with free sample photos and publishes them |
 | `frontend/src/i18n.js` | Every text in BG and EN; screens call `t('key')` |
 | `docs/design/` | Approved design pictures and the throwaway sketch pages |
 | `docs/RESHENIYA.md` | Decisions log, one short entry per finished step |

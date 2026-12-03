@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дизайн скица · екрани</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,700;1,500&family=Manrope:wght@400;600;800&family=Marck+Script&display=swap" rel="stylesheet">
+<style>
+  :root { --teal: #0e4f5c; --teal-d: #08343d; --teal-m: #2f6878; --gold: #e4a366; --gold-d: #c98a45; --cream: #fff5e8; --paper: #f3eadb; --ink: #1d2b30; --muted: #66767a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Manrope, sans-serif; color: var(--ink); background: var(--paper); }
+  .screen { display: none; }
+  .screen.on { display: block; }
+  .serif { font-family: Lora, serif; }
+  .hand { font-family: 'Marck Script', cursive; }
+  .btn { display: inline-flex; gap: 8px; align-items: center; justify-content: center; white-space: nowrap; border: 0; border-radius: 999px; padding: 14px 22px; font: 800 15px Manrope; cursor: pointer; }
+  .btn.gold { background: var(--gold); color: var(--teal-d); }
+  .btn.teal { background: var(--teal); color: var(--cream); }
+  .btn.line { background: transparent; color: var(--cream); border: 1.5px solid rgb(255 245 232 / .5); }
+  .btn.fb { background: #1877f2; color: #fff; }
+  .wm { position: absolute; right: 10px; bottom: 10px; width: 34px; height: 34px; border-radius: 50%; opacity: .92; box-shadow: 0 2px 8px rgb(0 0 0 / .35); }
+
+  /* ---------- Top bar ---------- */
+  .nav { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 22px 40px; color: var(--cream); }
+  .nav img { width: 52px; height: 52px; border-radius: 50%; box-shadow: 0 4px 16px rgb(0 0 0 / .4); }
+  .nav .t { font: 700 24px Lora, serif; }
+  .nav .s { font-size: 11px; letter-spacing: .2em; color: var(--gold); text-transform: uppercase; }
+  .nav .r { margin-left: auto; display: flex; gap: 10px; }
+  .chip { border-radius: 999px; padding: 10px 16px; font-weight: 700; font-size: 14px; background: rgb(8 52 61 / .45); backdrop-filter: blur(10px); border: 1px solid rgb(228 163 102 / .35); color: var(--cream); }
+  .chip b { color: var(--gold); }
+
+  /* ---------- Album hero ---------- */
+  .hero { position: relative; height: 640px; overflow: hidden; background: var(--teal-d); }
+  .hero > img:first-child { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05); }
+  .hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(8 52 61 / .55) 0%, rgb(8 52 61 / 0) 30%, rgb(8 52 61 / .2) 55%, rgb(8 52 61 / .95) 100%); }
+  .hero .info { position: absolute; left: 40px; right: 40px; bottom: 44px; z-index: 2; color: var(--cream); display: flex; align-items: flex-end; gap: 30px; }
+  .eb { font-size: 13px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); font-weight: 800; }
+  .hero h1 { margin: 10px 0 6px; font: 700 96px/0.95 Lora, serif; }
+  .hero .sub { font-size: 18px; opacity: .9; }
+  .hero .hand-note { font: 30px 'Marck Script', cursive; color: var(--gold); margin-top: 10px; }
+  .hero .acts { margin-left: auto; display: flex; gap: 10px; }
+  .stamp-big { position: absolute; right: 40px; top: 110px; z-index: 2; width: 120px; height: 120px; border-radius: 50%; rotate: 12deg; opacity: .95; box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
+
+  /* ---------- Photo wall ---------- */
+  .wall { padding: 46px 40px 20px; }
+  .wall-h { display: flex; align-items: baseline; gap: 16px; margin-bottom: 22px; }
+  .wall-h h2 { margin: 0; font: 700 34px Lora, serif; color: var(--teal); }
+  .wall-h span { color: var(--muted); }
+  .wall-h .sort { margin-left: auto; display: flex; gap: 8px; }
+  .wall-h .sort span { padding: 8px 14px; border-radius: 999px; background: #fff; color: var(--teal); font-weight: 700; font-size: 13px; }
+  .wall-h .sort span.on { background: var(--teal); color: var(--cream); }
+  .grid { columns: 4 260px; column-gap: 16px; }
+  .ph { position: relative; break-inside: avoid; margin-bottom: 16px; border-radius: 14px; overflow: hidden; background: #ddd; box-shadow: 0 6px 20px rgb(14 79 92 / .12); }
+  .ph img:not(.wm) { display: block; width: 100%; }
+  .ph .dl { position: absolute; left: 10px; bottom: 10px; background: rgb(8 52 61 / .75); color: var(--cream); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 5px 10px; backdrop-filter: blur(6px); }
+  .ph.hover { outline: 3px solid var(--gold); }
+  .ph.hover .dl { background: var(--gold); color: var(--teal-d); }
+
+  /* ---------- More trips ---------- */
+  .more { padding: 40px; }
+  .more h2 { margin: 0 0 6px; font: 700 34px Lora, serif; color: var(--teal); }
+  .more p { margin: 0 0 20px; color: var(--muted); }
+  .more iframe { width: 100%; height: 620px; border: 0; border-radius: 26px; box-shadow: 0 20px 50px rgb(14 79 92 / .25); }
+  .cta { margin: 0 40px 40px; border-radius: 26px; background: var(--teal); color: var(--cream); padding: 34px 40px; display: flex; align-items: center; gap: 30px; }
+  .cta h3 { margin: 0; font: 700 32px Lora, serif; }
+  .cta p { margin: 6px 0 0; opacity: .8; }
+  .cta .acts { margin-left: auto; display: flex; gap: 10px; }
+  .foot { text-align: center; color: var(--muted); font-size: 13px; padding: 0 0 30px; }
+
+  /* ---------- Lightbox ---------- */
+  .lb { position: relative; height: 100vh; background: #061e24; color: var(--cream); display: grid; grid-template-rows: auto 1fr auto auto; }
+  .lb-top { display: flex; align-items: center; gap: 14px; padding: 22px 32px; }
+  .lb-top .c { font: 600 15px Manrope; opacity: .85; }
+  .lb-top .x { margin-left: auto; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 245 232 / .1); font-size: 20px; }
+  .lb-stage { position: relative; display: grid; place-items: center; min-height: 0; }
+  .lb-frame { position: relative; line-height: 0; }
+  .lb-frame > img:first-child { max-height: calc(100vh - 290px); max-width: calc(100vw - 220px); border-radius: 8px; box-shadow: 0 30px 80px rgb(0 0 0 / .6); }
+  .lb-frame .wm { width: 64px; height: 64px; right: 22px; bottom: 22px; }
+  .arrow { position: absolute; top: 50%; translate: 0 -50%; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 245 232 / .1); font-size: 30px; }
+  .arrow.l { left: 32px; } .arrow.r { right: 32px; }
+  .lb-acts { display: flex; justify-content: center; gap: 12px; padding: 18px; }
+  .strip { display: flex; gap: 8px; justify-content: center; padding: 0 0 22px; }
+  .strip img { width: 74px; height: 52px; object-fit: cover; border-radius: 6px; opacity: .45; }
+  .strip img.on { opacity: 1; outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  /* ---------- Phone tweaks ---------- */
+  @media (max-width: 600px) {
+    .nav { padding: 14px 16px; }
+    .nav img { width: 40px; height: 40px; }
+    .nav .t { font-size: 16px; white-space: nowrap; }
+    .nav .s { display: none; }
+    .chip { padding: 8px 11px; font-size: 12px; white-space: nowrap; }
+    .nav { gap: 8px; }
+    .nav .r { gap: 6px; }
+    .hero { height: 560px; }
+    .hero .info { left: 18px; right: 18px; bottom: 22px; flex-direction: column; align-items: stretch; gap: 16px; }
+    .hero h1 { font-size: 58px; }
+    .hero .sub { font-size: 15px; }
+    .hero .hand-note { font-size: 24px; }
+    .hero .acts { margin: 0; }
+    .hero .acts .btn { flex: 1; padding: 13px 10px; font-size: 14px; }
+    .stamp-big { width: 70px; height: 70px; right: 16px; top: 86px; }
+    .wall { padding: 26px 12px 8px; }
+    .wall-h { flex-wrap: wrap; gap: 6px; }
+    .wall-h h2 { font-size: 26px; }
+    .wall-h .sort { margin: 6px 0 0; width: 100%; }
+    .grid { columns: 2; column-gap: 8px; }
+    .ph { margin-bottom: 8px; border-radius: 10px; }
+    .ph .wm { width: 24px; height: 24px; right: 6px; bottom: 6px; }
+    .ph .dl { left: 6px; bottom: 6px; font-size: 11px; padding: 3px 8px; }
+    .lb-top { padding: 14px 16px; }
+    .lb-frame > img:first-child { max-width: 100vw; max-height: 60vh; border-radius: 0; }
+    .lb-frame .wm { width: 40px; height: 40px; right: 12px; bottom: 12px; }
+    .arrow { display: none; }
+    .lb-acts { flex-direction: column; padding: 16px; }
+    .lb-acts .btn { width: 100%; }
+    .strip img { width: 54px; height: 40px; flex: none; }
+    .lb { width: 100vw; overflow: hidden; grid-template-columns: minmax(0, 1fr); }
+    .strip { justify-content: flex-start; overflow: hidden; padding-left: 12px; }
+    .lb-top .c { font-size: 13px; }
+    .swipe { display: block !important; }
+  }
+
+  /* ---------- Admin (phone) ---------- */
+  .ad { min-height: 100vh; background: var(--paper); }
+  .ad-h { background: var(--teal); color: var(--cream); padding: 22px 20px 26px; border-radius: 0 0 28px 28px; }
+  .ad-h .row { display: flex; align-items: center; gap: 12px; }
+  .ad-h img { width: 44px; height: 44px; border-radius: 50%; }
+  .ad-h .k { font-size: 11px; letter-spacing: .2em; color: var(--gold); text-transform: uppercase; font-weight: 800; }
+  .ad-h h1 { margin: 16px 0 4px; font: 700 30px Lora, serif; }
+  .ad-h p { margin: 0; opacity: .8; font-size: 14px; }
+  .ad-sec { padding: 18px 16px 4px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+  .trip { display: flex; gap: 12px; align-items: center; margin: 0 14px 10px; padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 4px 14px rgb(14 79 92 / .08); }
+  .trip.hot { outline: 2px solid var(--gold); }
+  .trip .th { width: 62px; height: 62px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--paper); color: var(--gold-d); font-size: 26px; overflow: hidden; }
+  .trip .th img { width: 100%; height: 100%; object-fit: cover; }
+  .trip h3 { margin: 0; font: 700 18px Lora, serif; color: var(--teal); }
+  .trip .d { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .tag { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+  .tag.w { background: #fbe3c6; color: #8a520e; }
+  .tag.p { background: #dcefe0; color: #2c6a35; }
+  .trip .go { margin-left: auto; color: var(--gold-d); font-size: 22px; }
+  .drop { margin: 18px 14px 0; border: 2px dashed var(--gold); border-radius: 20px; padding: 22px; text-align: center; background: #fffaf2; color: var(--teal); }
+  .drop .i { font-size: 34px; }
+  .drop b { display: block; font-size: 17px; margin-top: 4px; }
+  .drop span { font-size: 13px; color: var(--muted); }
+  .prog { margin: 18px 16px 0; }
+  .prog .l { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; color: var(--teal); }
+  .bar { height: 10px; border-radius: 6px; background: #eadcc4; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 64%; background: linear-gradient(90deg, var(--gold-d), var(--gold)); border-radius: 6px; }
+  .checks { margin: 16px 16px 0; padding: 14px 16px; background: #fff; border-radius: 16px; }
+  .checks div { display: flex; gap: 10px; align-items: center; padding: 5px 0; font-size: 14px; color: var(--teal); }
+  .checks .ok { color: #2c6a35; font-weight: 800; }
+  .checks .wait { color: var(--gold-d); font-weight: 800; }
+  .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 16px 14px 0; }
+  .thumbs div { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; }
+  .thumbs .cov { position: absolute; left: 4px; top: 4px; background: var(--gold); color: var(--teal-d); font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+  .thumbs .rm { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: rgb(8 52 61 / .7); color: #fff; font-size: 12px; display: grid; place-items: center; }
+  .sticky { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px 22px; background: linear-gradient(transparent, var(--paper) 30%); }
+  .sticky .btn { width: 100%; padding: 17px; font-size: 16px; }
+  .okbox { margin: 18px 14px 0; padding: 18px; border-radius: 18px; background: #dcefe0; color: #24582c; display: flex; gap: 12px; align-items: center; font-weight: 700; }
+  .okbox .i { font-size: 28px; }
+  .fbcard { margin: 12px 14px 0; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px rgb(14 79 92 / .1); }
+  .fbcard .img { position: relative; height: 180px; }
+  .fbcard .img img:first-child { width: 100%; height: 100%; object-fit: cover; }
+  .fbcard .t { padding: 10px 14px 14px; }
+  .fbcard .u { font-size: 11px; color: #65676b; text-transform: uppercase; }
+  .fbcard .h { font-weight: 800; font-size: 15px; color: #050505; margin-top: 2px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 14px 0; }
+  .stats div { background: #fff; border-radius: 14px; padding: 12px 8px; text-align: center; }
+  .stats b { display: block; font: 700 22px Lora, serif; color: var(--teal); }
+  .stats span { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- =================== ALBUM =================== -->
+<section class="screen" id="album">
+  <div class="nav">
+    <img src="logo.webp" alt="">
+    <div><div class="t">Спомени от пътя</div><div class="s">Enev Group Holiday</div></div>
+    <div class="r"><span class="chip">← Картата</span><span class="chip"><b>БГ</b> | EN</span></div>
+  </div>
+  <header class="hero">
+    <img src="https://picsum.photos/id/1040/1600/1000" alt="">
+    <img class="stamp-big" src="logo.webp" alt="">
+    <div class="info">
+      <div>
+        <div class="eb">Румъния · 14–16 ноември 2026</div>
+        <h1>Крайова</h1>
+        <div class="sub">Коледният базар · 148 снимки</div>
+        <div class="hand-note">Намери себе си и си вземи спомена ✦</div>
+      </div>
+      <div class="acts">
+        <button class="btn gold">⬇ Изтегли всички</button>
+        <button class="btn fb">f Сподели</button>
+      </div>
+    </div>
+  </header>
+  <section class="wall">
+    <div class="wall-h"><h2>Всички снимки</h2><span>Цъкни снимка, за да я отвориш и изтеглиш</span>
+      <div class="sort"><span class="on">По ред</span><span>Най-изтегляни</span></div></div>
+    <div class="grid" id="grid"></div>
+  </section>
+  <section class="more">
+    <h2>Още спомени от пътя</h2>
+    <p>Всички наши екскурзии на картата. Цъкни град.</p>
+    <iframe src="mock.html#bg" title="Карта"></iframe>
+  </section>
+  <section class="cta">
+    <img src="logo.webp" alt="" style="width:86px;height:86px;border-radius:50%">
+    <div><h3>Къде отиваме следващия път?</h3><p>Виж новите ни екскурзии и ела с нас.</p></div>
+    <div class="acts"><button class="btn gold">🌐 enevgroup.com</button><button class="btn fb">f Facebook</button></div>
+  </section>
+  <div class="foot">© Enev Group Holiday · Снимките са с логото на Enev Group · Карта © OpenStreetMap</div>
+</section>
+
+<!-- =================== PHOTO =================== -->
+<section class="screen" id="photo">
+  <div class="lb">
+    <div class="lb-top"><img src="logo.webp" alt="" style="width:40px;height:40px;border-radius:50%"><span class="c">Крайова · Коледният базар</span><span class="c" style="color:var(--gold)">12 / 148</span><span class="x">✕</span></div>
+    <div class="lb-stage">
+      <div class="lb-frame"><img src="https://picsum.photos/id/1065/1400/930" alt=""><img class="wm" src="logo.webp" alt=""></div>
+      <span class="arrow l">‹</span><span class="arrow r">›</span>
+    </div>
+    <div class="lb-acts"><button class="btn gold">⬇ Изтегли снимката</button><button class="btn line">f Сподели</button></div>
+    <p class="swipe hand" style="display:none;text-align:center;margin:0 0 10px;color:var(--gold);font-size:20px">‹ плъзни за следващата ›</p>
+    <div class="strip" id="strip"></div>
+  </div>
+</section>
+
+<!-- =================== ADMIN: LIST =================== -->
+<section class="screen" id="a-list">
+  <div class="ad">
+    <div class="ad-h"><div class="row"><img src="logo.webp" alt=""><div><div class="k">Спомени от пътя</div><div style="font-size:13px;opacity:.8">Админ</div></div><span style="margin-left:auto;font-size:13px;opacity:.8">БГ | EN</span></div>
+      <h1>Добре дошла!</h1><p>2 екскурзии чакат снимки</p></div>
+    <div class="ad-sec">Чакат снимки</div>
+    <div class="trip hot"><div class="th">＋</div><div><h3>Крайова</h3><div class="d">14–16 ноември 2026</div><span class="tag w">Без снимки</span></div><span class="go">›</span></div>
+    <div class="trip"><div class="th">＋</div><div><h3>Одрин</h3><div class="d">21–22 ноември 2026</div><span class="tag w">Без снимки</span></div><span class="go">›</span></div>
+    <div class="ad-sec">Публикувани</div>
+    <div class="trip"><div class="th"><img src="https://picsum.photos/id/1067/200/200" alt=""></div><div><h3>Истанбул</h3><div class="d">1–4 октомври 2026 · 236 снимки</div><span class="tag p">На картата</span></div><span class="go">›</span></div>
+    <div class="trip"><div class="th"><img src="https://picsum.photos/id/1015/200/200" alt=""></div><div><h3>Охрид</h3><div class="d">12–14 септември 2026 · 121 снимки</div><span class="tag p">На картата</span></div><span class="go">›</span></div>
+    <div class="trip"><div class="th"><img src="https://picsum.photos/id/1047/200/200" alt=""></div><div><h3>Ниш</h3><div class="d">22–23 август 2026 · 74 снимки</div><span class="tag p">На картата</span></div><span class="go">›</span></div>
+    <p style="text-align:center;color:var(--muted);font-size:12px;margin:14px 20px">Екскурзиите идват сами от Management System</p>
+  </div>
+</section>
+
+<!-- =================== ADMIN: UPLOAD =================== -->
+<section class="screen" id="a-upload">
+  <div class="ad" style="padding-bottom:110px">
+    <div class="ad-h"><div style="font-size:14px;opacity:.85">← Назад</div><h1>Крайова</h1><p>14–16 ноември 2026 · <span style="color:var(--gold)">Румъния, намерена сама на картата ✓</span></p></div>
+    <div class="drop"><div class="i">🖼</div><b>Добави снимки</b><span>от галерията на телефона или от компютъра</span></div>
+    <div class="prog"><div class="l"><span>Качване…</span><span>95 / 148</span></div><div class="bar"><i></i></div></div>
+    <div class="checks">
+      <div><span class="ok">✓</span>Логото се слага долу вдясно</div>
+      <div><span class="ok">✓</span>Снимките се оразмеряват</div>
+      <div><span class="ok">✓</span>Мястото на картата: Крайова</div>
+      <div><span class="wait">●</span>Малки копия за бързо зареждане</div>
+    </div>
+    <div class="ad-sec" style="padding-top:16px">Избери корица ★ · махни ненужните ✕</div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="sticky"><button class="btn teal">Публикувай на картата</button></div>
+  </div>
+</section>
+
+<!-- =================== ADMIN: DONE =================== -->
+<section class="screen" id="a-done">
+  <div class="ad" style="padding-bottom:110px">
+    <div class="ad-h"><div style="font-size:14px;opacity:.85">← Всички екскурзии</div><h1>Крайова</h1><p>148 снимки · корицата е избрана</p></div>
+    <div class="okbox"><span class="i">📍</span><div>Публикувана! Вече е на картата.</div></div>
+    <div class="ad-sec">Така ще излезе във Фейсбук</div>
+    <div class="fbcard"><div class="img"><img src="https://picsum.photos/id/1040/1600/1000" alt=""><img class="wm" src="logo.webp" alt=""></div><div class="t"><div class="u">spomeni.enevgroup.com</div><div class="h">Крайова · Коледният базар · Спомени от пътя</div></div></div>
+    <div class="ad-sec">Досега</div>
+    <div class="stats"><div><b>1 204</b><span>отваряния</span></div><div><b>312</b><span>изтеглени</span></div><div><b>57</b><span>споделяния</span></div></div>
+    <div class="sticky"><button class="btn gold">⧉ Копирай линк за Фейсбук</button></div>
+  </div>
+</section>
+
+<script>
+const IMG = '';
+const sizes = ['900/600','600/800','900/600','700/700','600/850','900/620','800/600','600/800','900/600','700/900','900/600','800/800','900/650','600/800','900/600','800/600'];
+const ids = [1040, 1065, 1047, 1067, 1043, 1015, 1036, 1050, 1001, 1026, 1057, 1039, 1044, 1016, 1011, 1005];
+const pics = sizes.map((z, i) => `https://picsum.photos/id/${ids[i]}/${z}`);
+const dls = [42, 17, 9, 31, 5, 12, 8, 3, 22, 6, 14, 2, 7, 11, 4, 9];
+document.getElementById('grid').innerHTML = pics.map((p, i) => `<div class="ph${i === 5 ? ' hover' : ''}"><img src="${IMG + p}" alt=""><img class="wm" src="logo.webp" alt=""><span class="dl">⬇ ${dls[i]}</span></div>`).join('');
+document.getElementById('strip').innerHTML = pics.slice(0, 9).map((p, i) => `<img class="${i === 1 ? 'on' : ''}" src="${IMG + p}" alt="">`).join('');
+document.getElementById('thumbs').innerHTML = pics.slice(0, 12).map((p, i) => `<div><img src="${IMG + p}" alt="">${i === 0 ? '<span class="cov">★ Корица</span>' : ''}<span class="rm">✕</span></div>`).join('');
+const id = location.hash.slice(1) || 'album';
+document.getElementById(id).classList.add('on');
+addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дизайн скица · Спомени от пътя</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,700;1,500&family=Manrope:wght@400;600;800&family=Marck+Script&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #061a20; font-family: Manrope, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  .maplibregl-ctrl-attrib { font-size: 10px; opacity: .6; }
+  .glass { background: rgb(6 26 32 / .55); backdrop-filter: blur(14px); border: 1px solid rgb(228 163 102 / .35); color: #fff5e8; }
+  .light .glass { background: rgb(255 245 232 / .72); color: #0e4f5c; border-color: rgb(14 79 92 / .18); }
+  .brand { position: absolute; top: 28px; left: 32px; display: flex; gap: 16px; align-items: center; z-index: 5; }
+  .brand img { width: 78px; height: 78px; border-radius: 50%; box-shadow: 0 8px 30px rgb(0 0 0 / .45); }
+  .brand h1 { margin: 0; font: 700 40px/1 Lora, serif; color: #fff5e8; text-shadow: 0 2px 20px rgb(0 0 0 / .5); }
+  .brand p { margin: 6px 0 0; font-size: 14px; letter-spacing: .18em; text-transform: uppercase; color: #e4a366; }
+  .light .brand h1 { color: #fff5e8; }
+  .light .brand p { color: #e4a366; }
+  .tr { position: absolute; top: 34px; right: 32px; display: flex; gap: 10px; z-index: 5; }
+  .pill { border-radius: 999px; padding: 12px 18px; font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .pill b { color: #e4a366; }
+  .timeline { position: absolute; left: 50%; bottom: 34px; translate: -50% 0; border-radius: 999px; padding: 10px 14px; display: flex; gap: 6px; align-items: center; z-index: 5; }
+  .timeline span { padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; opacity: .75; }
+  .timeline span.on { background: #e4a366; color: #0e4f5c; opacity: 1; }
+  .timeline i { width: 40px; height: 1px; background: currentColor; opacity: .35; }
+  .hint { position: absolute; left: 32px; bottom: 40px; font: 26px 'Marck Script', cursive; color: #f2c58d; z-index: 5; text-shadow: 0 2px 10px rgb(0 0 0 / .6); }
+  .flat .brand { background: rgb(255 245 232 / .85); backdrop-filter: blur(10px); padding: 10px 26px 10px 10px; border-radius: 999px; box-shadow: 0 10px 30px rgb(14 79 92 / .18); }
+  .flat .brand img { width: 64px; height: 64px; }
+  .flat .brand h1 { color: #0e4f5c; text-shadow: none; font-size: 34px; }
+  .flat .hint { background: rgb(255 245 232 / .85); padding: 6px 16px; border-radius: 999px; }
+  .flat .brand p { color: #b07a3c; }
+  .flat .home-l { color: #0e4f5c; text-shadow: 0 0 6px #f3eadb, 0 0 6px #f3eadb; }
+  .light .hint { color: #0e4f5c; text-shadow: 0 0 8px #f3eadb; }
+
+  .pol { position: relative; background: #fffdf8; padding: 6px 6px 24px; border-radius: 3px; box-shadow: 0 14px 30px rgb(0 0 0 / .45); cursor: pointer; }
+  .pol img { display: block; width: 84px; height: 64px; object-fit: cover; }
+  .pol .cap { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font: 17px 'Marck Script', cursive; color: #0e4f5c; }
+  .pol .n { position: absolute; top: -10px; right: -10px; background: #e4a366; color: #0e4f5c; font: 800 12px/24px Manrope; min-width: 24px; padding: 0 6px; border-radius: 12px; text-align: center; box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
+  .pol::before { content: ''; position: absolute; top: -7px; left: 50%; translate: -50% 0; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f6d29e, #b9772f); box-shadow: 0 2px 4px rgb(0 0 0 / .4); }
+  .pol.big img { width: 190px; height: 140px; }
+  .pol.big { padding: 9px 9px 12px; }
+  .pol .wm { position: absolute; right: 14px; bottom: 18px; width: 30px; height: 30px; border-radius: 50%; opacity: .9; }
+  .pol.big .wm { width: 34px; height: 34px; right: 16px; bottom: 20px; }
+  .home { width: 16px; height: 16px; border-radius: 50%; background: #0e4f5c; border: 3px solid #e4a366; box-shadow: 0 0 0 8px rgb(228 163 102 / .3), 0 0 30px #e4a366; }
+  .home-l { position: absolute; left: 26px; top: -6px; white-space: nowrap; font: 22px 'Marck Script', cursive; color: #f2c58d; text-shadow: 0 2px 8px #000; }
+  .light .home-l { color: #0e4f5c; text-shadow: none; }
+
+  .card { position: absolute; left: 32px; bottom: 32px; width: 560px; border-radius: 24px; padding: 24px 26px; z-index: 5; }
+  .card .eb { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: #e4a366; font-weight: 800; }
+  .card h2 { margin: 6px 0 4px; font: 700 52px/1 Lora, serif; }
+  .card p { margin: 0; opacity: .85; font-size: 15px; }
+  .card .row { display: flex; gap: 10px; margin-top: 20px; }
+  .btn { white-space: nowrap; border-radius: 999px; padding: 13px 20px; font-weight: 800; font-size: 14px; border: 0; }
+  .btn.g { background: #e4a366; color: #0e4f5c; }
+  .btn.o { background: transparent; color: #fff5e8; border: 1px solid rgb(255 245 232 / .4); }
+  .btn.f { background: #1877f2; color: #fff; }
+  .back { position: absolute; top: 34px; left: 32px; z-index: 5; }
+  .route-tag { position: absolute; top: 34px; left: 50%; translate: -50% 0; z-index: 5; font: 22px 'Marck Script', cursive; }
+  @media (max-width: 600px) {
+    .brand { top: 12px; left: 12px; right: 12px; gap: 10px; }
+    .flat .brand { padding: 6px 14px 6px 6px; }
+    .flat .brand img, .brand img { width: 40px; height: 40px; }
+    .flat .brand h1, .brand h1 { font-size: 20px; }
+    .brand p { font-size: 9px; letter-spacing: .12em; margin-top: 3px; }
+    .tr { top: auto; bottom: 18px; right: 12px; left: 12px; justify-content: space-between; }
+    .tr .pill { padding: 10px 14px; font-size: 13px; }
+    .hint { display: none; }
+    .pol { padding: 4px 4px 16px; }
+    .pol img { width: 50px; height: 38px; }
+    .pol .cap { font-size: 12px; bottom: 1px; }
+    .pol .wm { width: 16px; height: 16px; right: 7px; bottom: 19px; }
+    .pol .n { font-size: 10px; line-height: 18px; min-width: 18px; top: -7px; right: -7px; }
+    .home-l { font-size: 15px; }
+    .far { top: auto !important; bottom: 72px !important; right: 12px !important; left: 12px; justify-content: center; font-size: 12px !important; }
+  }
+  .embed .brand, .embed .hint { display: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="ui"></div>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const MODE = location.hash.slice(1) || 'night';
+const IMG = '';
+const HOME = [23.3219, 42.6977];
+const TRIPS = [
+  { c: 'Крайова', ll: [23.7949, 44.3302], img: 'krajova-elfi.webp', n: 148, r: -6 },
+  { c: 'Будапеща', ll: [19.0402, 47.4979], img: 'budapest.webp', n: 212, r: 5 },
+  { c: 'Прага', ll: [14.4378, 50.0755], img: 'praga.webp', n: 187, r: -4 },
+  { c: 'Варшава', ll: [21.0122, 52.2297], img: 'varshava.webp', n: 164, r: 7 },
+  { c: 'Истанбул', ll: [28.9784, 41.0082], img: 'istan.webp', n: 236, r: 6 },
+  { c: 'Одрин', ll: [26.5557, 41.6771], img: 'odrin-koleda.webp', n: 96, r: -8 },
+  { c: 'Ниш', ll: [21.8958, 43.3209], img: 'nish-srabska-nova-godina.webp', n: 74, r: 4 },
+  { c: 'Охрид', ll: [20.8016, 41.1231], img: 'ohrid-koleda.webp', n: 121, r: -5 },
+  ...(location.hash === '#bg' ? [
+    { c: 'Пирот', ll: [22.5861, 43.1531], img: 'peglena-kolbasica.webp', n: 58, r: 6 },
+    { c: 'Девин', ll: [24.4003, 41.7433], img: 'devin-koleda.webp', n: 83, r: -4 },
+    { c: 'Струга', ll: [20.6789, 41.1775], img: 'struga-nova-godina.webp', n: 102, r: 8, off: [-70, 0] },
+    { c: 'Делчево', ll: [22.7700, 41.9667], img: 'delchevo.webp', n: 47, r: 3 },
+  ] : []),
+];
+const FAR = ['Будапеща', 'Прага', 'Варшава'];
+const PIC = { 'Крайова': 1040, 'Будапеща': 1067, 'Прага': 1047, 'Варшава': 1065, 'Истанбул': 1050, 'Одрин': 1057, 'Ниш': 1043, 'Охрид': 1015, 'Пирот': 1036, 'Девин': 1039, 'Струга': 1011, 'Делчево': 1044 };
+
+function arc(a, b, steps = 64) {
+  const [x1, y1] = a, [x2, y2] = b, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const dx = x2 - x1, dy = y2 - y1, cx = mx - dy * .22, cy = my + dx * .22, out = [];
+  for (let i = 0; i <= steps; i++) { const t = i / steps, u = 1 - t; out.push([u*u*x1 + 2*u*t*cx + t*t*x2, u*u*y1 + 2*u*t*cy + t*t*y2]); }
+  return out;
+}
+const routes = { type: 'FeatureCollection', features: TRIPS.filter(t => !(location.hash === '#bg' && ['Будапеща', 'Прага', 'Варшава'].includes(t.c))).map(t => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: arc(HOME, t.ll) } })) };
+
+const SAT = {
+  version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources: { sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri World Imagery' } },
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': '#061a20' } },
+    { id: 'sat', type: 'raster', source: 'sat', paint: MODE === 'arrive' ? { 'raster-brightness-max': .85, 'raster-saturation': -.1 } : { 'raster-brightness-max': .55, 'raster-saturation': -.4, 'raster-contrast': .15 } },
+  ],
+};
+
+const views = {
+  night: { style: SAT, center: [22.6, 45.6], zoom: 4.55, pitch: 38, bearing: -8 },
+  brand: { style: 'https://tiles.openfreemap.org/styles/positron', center: [22.6, 45.4], zoom: 4.7, pitch: 48, bearing: 10 },
+  bg: { style: 'https://tiles.openfreemap.org/styles/positron', center: [24.2, 42.75], zoom: 6.45, pitch: 22, bearing: 0 },
+  arrive: { style: SAT, center: [23.7949, 44.3262], zoom: 14.4, pitch: 52, bearing: 20 },
+};
+const v = views[MODE];
+if (MODE === 'bg' && innerWidth < 600) { v.zoom = 5.35; v.center = [23.9, 42.6]; v.pitch = 0; }
+if (window !== top) document.documentElement.classList.add('embed');
+const BRANDED = MODE === 'brand' || MODE === 'bg';
+if (BRANDED) document.body.classList.add('light');
+if (MODE === 'bg') document.body.classList.add('flat');
+
+const map = new maplibregl.Map({ container: 'map', style: v.style, center: v.center, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing, attributionControl: { compact: true }, maxPitch: 75 });
+
+map.on('style.load', () => {
+  if (MODE === 'night' || MODE === 'brand') map.setProjection({ type: 'globe' });
+  if (MODE !== 'bg') map.setSky?.({ 'sky-color': MODE === 'brand' ? '#f3eadb' : '#061a20', 'horizon-color': MODE === 'brand' ? '#e9dcc4' : '#0e4f5c', 'fog-color': MODE === 'brand' ? '#f3eadb' : '#061a20', 'sky-horizon-blend': .6, 'atmosphere-blend': .8 });
+
+  if (BRANDED) {
+    for (const l of map.getStyle().layers) {
+      const id = l.id;
+      try {
+        if (l.type === 'background') map.setPaintProperty(id, 'background-color', '#f3eadb');
+        else if (l.type === 'fill' && /water|ocean|lake/.test(id)) map.setPaintProperty(id, 'fill-color', '#2f6878');
+        else if (l.type === 'fill' && /park|wood|landcover|grass|forest/.test(id)) map.setPaintProperty(id, 'fill-color', '#e6dcc3');
+        else if (l.type === 'fill') map.setPaintProperty(id, 'fill-color', '#efe4cf');
+        else if (l.type === 'line' && /water|river/.test(id)) map.setPaintProperty(id, 'line-color', '#2f6878');
+        else if (l.type === 'line' && /boundary|admin/.test(id)) { map.setPaintProperty(id, 'line-color', '#0e4f5c'); map.setPaintProperty(id, 'line-opacity', .35); }
+        else if (l.type === 'line') map.setPaintProperty(id, 'line-color', '#e2c79c');
+        else if (l.type === 'symbol') { map.setPaintProperty(id, 'text-color', '#5b6f73'); map.setPaintProperty(id, 'text-halo-color', '#f3eadb'); if (MODE === 'bg' && /label_state/.test(id)) map.setLayoutProperty(id, 'visibility', 'none'); else if (MODE === 'bg' && l.layout && l.layout['text-field']) map.setLayoutProperty(id, 'text-field', ['match', ['get', 'name'], 'Tekirdağ', 'Текирдаг', ['coalesce', ['get', 'name:bg'], ['get', 'name']]]); }
+      } catch {}
+    }
+  }
+
+  if (MODE !== 'arrive' && MODE !== 'bg') {
+    map.addSource('routes', { type: 'geojson', data: routes });
+    if (MODE === 'night') {
+      map.addLayer({ id: 'glow', type: 'line', source: 'routes', paint: { 'line-color': '#e4a366', 'line-width': 14, 'line-blur': 12, 'line-opacity': .45 } });
+      map.addLayer({ id: 'core', type: 'line', source: 'routes', paint: { 'line-color': '#f2c58d', 'line-width': 2.6 } });
+      map.addLayer({ id: 'dash', type: 'line', source: 'routes', paint: { 'line-color': '#fff', 'line-width': 1, 'line-dasharray': [2, 3] } });
+    } else {
+      map.addLayer({ id: 'edge', type: 'line', source: 'routes', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#d4a24c', 'line-width': 9 } });
+      map.addLayer({ id: 'road', type: 'line', source: 'routes', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#0e4f5c', 'line-width': 6.5 } });
+      map.addLayer({ id: 'dash', type: 'line', source: 'routes', paint: { 'line-color': '#fff', 'line-width': 1.1, 'line-dasharray': [3, 3] } });
+    }
+  }
+});
+
+function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
+
+if (MODE !== 'arrive') {
+  const h = el('<div><div style="position:relative"><div class="home"></div><div class="home-l">София · оттук тръгваме</div></div></div>');
+  new maplibregl.Marker({ element: h }).setLngLat(HOME).addTo(map);
+  for (const t of TRIPS) {
+    if (MODE === 'bg' && FAR.includes(t.c)) continue;
+    const m = el(`<div><div class="pol" style="rotate:${t.r}deg"><img src="https://picsum.photos/id/${PIC[t.c] || 1040}/240/180" alt=""><img class="wm" src="logo.webp" alt=""><span class="cap">${t.c}</span><span class="n">${t.n}</span></div></div>`);
+    new maplibregl.Marker({ element: m, anchor: 'bottom', offset: t.off || [0, -4] }).setLngLat(t.ll).addTo(map);
+  }
+  document.getElementById('ui').innerHTML = `
+    <div class="brand"><img src="logo.webp" alt=""><div><h1>Спомени от пътя</h1><p>Enev Group Holiday · ${MODE === 'bg' ? 'пътуванията ни през 2026' : '14 пътувания · 8 държави'}</p></div></div>
+    <div class="tr"><div class="glass pill">⌕ Търси град…</div><div class="glass pill"><b>БГ</b> | EN</div></div>
+    ${MODE === 'bg' ? '' : '<div class="timeline glass"><span>2024</span><i></i><span>2025</span><i></i><span class="on">2026</span><i></i><span>Всички</span></div>'}
+    <div class="hint">Избери снимка и тръгваме…</div>
+    ${MODE === 'bg' ? '<div class="glass pill far" style="position:absolute;right:32px;top:110px;z-index:5">Още по-далеч: Будапеща · Прага · Варшава ↗</div>' : ''}`;
+} else {
+  const pics = ['krajova-elfi.webp', 'n1.jpg', 'final2.jpg', 'new2.jpg', 'hero.webp', 'n3.jpg'];
+  const spots = [[-.0002, .0004], [-.0062, -.0006], [.0060, -.0004], [-.0108, -.0024], [.0104, -.0020], [.0002, -.0034]];
+  const rot = [-3, -9, 7, 6, -6, 2];
+  pics.forEach((p, i) => {
+    const m = el(`<div><div class="pol big" style="rotate:${rot[i]}deg"><img src="https://picsum.photos/id/${[1040, 1065, 1047, 1001, 1026, 1005][i]}/400/300" alt=""><img class="wm" src="logo.webp" alt=""></div></div>`);
+    new maplibregl.Marker({ element: m, anchor: 'bottom' }).setLngLat([23.7949 + spots[i][0], 44.3302 + spots[i][1]]).addTo(map);
+  });
+  document.getElementById('ui').innerHTML = `
+    <div class="back glass pill">← Всички пътувания</div>
+    <div class="tr"><div class="glass pill"><b>БГ</b> | EN</div></div>
+    <div class="route-tag glass pill" style="color:#f2c58d">София → Крайова</div>
+    <div class="card glass">
+      <div class="eb">Румъния · 14–16 ноември 2026</div>
+      <h2>Крайова</h2>
+      <p>Коледният базар · 148 снимки</p>
+      <div class="row"><button class="btn g">Разгледай снимките</button><button class="btn o">⬇ Изтегли всички</button><button class="btn f">f</button></div>
+    </div>`;
+}
+</script>
+</body>
+</html>

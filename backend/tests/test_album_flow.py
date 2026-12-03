@@ -174,3 +174,12 @@ def test_photo_files_are_cached_by_browsers(client, admin):
     client.post("/admin/trips/1/album", headers=admin)
     photo = upload(client, admin).json()
     assert "immutable" in client.get(photo["thumb_url"]).headers["cache-control"]
+
+
+def test_opening_the_same_album_twice_at_once_does_not_fail(client, admin):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(2) as pool:
+        answers = list(pool.map(lambda _: client.post("/admin/trips/1/album", headers=admin), range(2)))
+    assert [a.status_code for a in answers] == [200, 200]
+    assert answers[0].json()["slug"] == answers[1].json()["slug"]

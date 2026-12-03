@@ -12,7 +12,6 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-import psycopg
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -237,10 +236,11 @@ def admin_trips():
         rows = connection.execute(
             f"""
             SELECT t.id, t.destination, t.departure_date, t.return_date,
-                   a.slug, coalesce(a.status, 'draft') AS status,
+                   a.slug, coalesce(a.status, 'draft') AS status, c.thumb_key AS cover_thumb_key,
                    (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = t.id) AS photo_count
             FROM {SRC}.trips t
             LEFT JOIN {APP}.albums a ON a.trip_id = t.id
+            LEFT JOIN {APP}.photos c ON c.id = a.cover_photo_id
             """
         ).fetchall()
 
@@ -260,6 +260,7 @@ def admin_trips():
             "slug": row["slug"],
             "state": album_state(row),
             "photo_count": row["photo_count"],
+            "cover_thumb_url": storage.url(row["cover_thumb_key"]) if row["cover_thumb_key"] else None,
         })
     result.sort(key=lambda r: (r["departure_date"] or FIRST_DAY, r["trip_id"]), reverse=True)
     return result
@@ -282,13 +283,15 @@ def open_album(trip_id: int):
             ).fetchone():
                 n += 1
                 slug = f"{base}-{n}"
-            try:
-                connection.execute(
-                    f"INSERT INTO {APP}.albums (trip_id, slug, place_id) VALUES (%s, %s, %s)",
-                    (trip_id, slug, place_for(connection, trip["destination"])),
-                )
-            except psycopg.errors.UniqueViolation:
-                raise HTTPException(status_code=409, detail="Try again")
+            # Two taps at once (or a phone retrying) must not fail: the second
+            # one simply finds the album the first one made
+            connection.execute(
+                f"""
+                INSERT INTO {APP}.albums (trip_id, slug, place_id) VALUES (%s, %s, %s)
+                ON CONFLICT (trip_id) DO NOTHING
+                """,
+                (trip_id, slug, place_for(connection, trip["destination"])),
+            )
     return admin_album(trip_id)
 
 

@@ -1,0 +1,178 @@
+// Bulgarian and English. The browser remembers the choice. Every text the
+// app shows lives here; screens call t('key') or t('key', { n: 3 }).
+import { useSyncExternalStore } from 'react'
+
+const STRINGS = {
+  bg: {
+    // common
+    brandName: 'Спомени от пътя', company: 'Enev Group Holiday',
+    soon: 'Скоро тук ще има спомени…', adminTitle: 'Админ',
+    back: 'Назад', cancel: 'Откажи', loading: 'Зарежда…', logout: 'Изход', language: 'Език',
+    // errors
+    errOffline: 'Няма връзка с интернет. Опитай пак след малко.',
+    errTooMany: ({ min }) => `Твърде много грешни опити. Опитай пак след ${min} мин.`,
+    errLogin: 'Грешен имейл или парола.',
+    errGeneric: 'Нещо се обърка. Опитай пак.',
+    errNotPhoto: ({ name }) => `„${name}“ не е снимка, която може да се качи.`,
+    // login
+    welcome: 'Добре дошла',
+    loginLede: 'Влез, за да качиш снимките от екскурзиите.',
+    email: 'Имейл', password: 'Парола',
+    showPassword: 'Покажи паролата', hidePassword: 'Скрий паролата',
+    signingIn: 'Влизане…', signIn: 'Влез',
+    // trips
+    hello: 'Добре дошла!',
+    waitingCount: ({ n }) => (n === 1 ? '1 екскурзия чака снимки' : `${n} екскурзии чакат снимки`),
+    noneWaiting: 'Всички екскурзии имат снимки ✓',
+    waiting: 'Чакат снимки', published: 'Публикувани',
+    stateEmpty: 'Без снимки', stateDraft: 'Чернова', statePublished: 'На картата',
+    photos: ({ n }) => (n === 1 ? '1 снимка' : `${n} снимки`),
+    fromManagement: 'Екскурзиите идват сами от Management System, след като се върнат.',
+    noTrips: 'Още няма приключили екскурзии.',
+    // album
+    allTrips: 'Всички екскурзии',
+    placeFound: ({ place }) => `${place} · намерена сама на картата ✓`,
+    placeSet: ({ place }) => `${place} ✓`,
+    whereIsIt: 'Къде е това?',
+    whereHint: 'Не намерих мястото само. Напиши града или мястото, например „Рилски манастир“.',
+    place: 'Място', savePlace: 'Запази',
+    errPlaceNotFound: 'Не намерих такова място. Опитай с името на най-близкия град.',
+    addPhotos: 'Добави снимки', addPhotosHint: 'от галерията на телефона или от компютъра',
+    uploading: ({ done, total }) => `Качване… ${done} / ${total}`,
+    uploadedAll: ({ n }) => (n === 1 ? 'Качена е 1 снимка ✓' : `Качени са ${n} снимки ✓`),
+    failedSome: ({ n }) => (n === 1 ? '1 снимка не се качи.' : `${n} снимки не се качиха.`),
+    retry: 'Опитай пак',
+    autoTitle: 'Става само:',
+    autoLogo: 'Логото се слага долу вдясно',
+    autoSize: 'Снимките се оразмеряват',
+    autoGps: 'Мястото от телефона (GPS) се маха',
+    autoPlace: ({ place }) => `Мястото на картата: ${place}`,
+    pickCover: 'Избери корица ★ · махни ненужните ✕',
+    cover: 'Корица', makeCover: 'Направи я корица', removePhoto: 'Махни снимката',
+    removeQuestion: 'Да махна ли снимката?',
+    removeText: 'Снимката изчезва от галерията веднага, също и ако албумът е публикуван. Не може да се върне.',
+    remove: 'Махни', removed: 'Снимката е махната.',
+    noPhotosYet: 'Още няма снимки. Добави ги от бутона горе.',
+    publish: 'Публикувай на картата', publishing: 'Публикуване…',
+    needPhotos: 'Добави поне една снимка.',
+    needPlace: 'Първо кажи къде е това на картата.',
+    // published
+    publishedBox: 'Публикувана! Вече е на картата.',
+    fbPreview: 'Така ще излезе във Фейсбук',
+    soFar: 'Досега', views: 'отваряния', downloads: 'изтеглени', shares: 'споделяния',
+    copyLink: 'Копирай линк за Фейсбук',
+    copied: 'Линкът е копиран. Постави го в поста.',
+    copyFailed: 'Не успях да копирам. Задръж върху линка и го копирай.',
+    addMore: 'Добави още снимки', managePhotos: 'Снимките',
+    hideFromMap: 'Скрий от картата',
+    hideQuestion: 'Да скрия ли албума от картата?',
+    hideText: 'Хората няма да го виждат, докато не го публикуваш отново. Снимките остават.',
+    hide: 'Скрий', hidden: 'Албумът е скрит от картата.',
+  },
+  en: {
+    brandName: 'Memories from the Road', company: 'Enev Group Holiday',
+    soon: 'Memories are on their way…', adminTitle: 'Admin',
+    back: 'Back', cancel: 'Cancel', loading: 'Loading…', logout: 'Log out', language: 'Language',
+    errOffline: 'No internet connection. Try again in a moment.',
+    errTooMany: ({ min }) => `Too many wrong tries. Try again in ${min} min.`,
+    errLogin: 'Wrong email or password.',
+    errGeneric: 'Something went wrong. Try again.',
+    errNotPhoto: ({ name }) => `"${name}" is not a photo that can be uploaded.`,
+    welcome: 'Welcome',
+    loginLede: 'Sign in to upload the photos from the trips.',
+    email: 'Email', password: 'Password',
+    showPassword: 'Show password', hidePassword: 'Hide password',
+    signingIn: 'Signing in…', signIn: 'Sign in',
+    hello: 'Welcome!',
+    waitingCount: ({ n }) => (n === 1 ? '1 trip is waiting for photos' : `${n} trips are waiting for photos`),
+    noneWaiting: 'Every trip has its photos ✓',
+    waiting: 'Waiting for photos', published: 'Published',
+    stateEmpty: 'No photos', stateDraft: 'Draft', statePublished: 'On the map',
+    photos: ({ n }) => (n === 1 ? '1 photo' : `${n} photos`),
+    fromManagement: 'Trips come from the Management System by themselves once they are back.',
+    noTrips: 'No finished trips yet.',
+    allTrips: 'All trips',
+    placeFound: ({ place }) => `${place} · found on the map ✓`,
+    placeSet: ({ place }) => `${place} ✓`,
+    whereIsIt: 'Where is this?',
+    whereHint: 'I could not find the place. Type the town or the place, e.g. "Rila Monastery".',
+    place: 'Place', savePlace: 'Save',
+    errPlaceNotFound: 'No such place found. Try the name of the nearest town.',
+    addPhotos: 'Add photos', addPhotosHint: 'from the phone gallery or the computer',
+    uploading: ({ done, total }) => `Uploading… ${done} / ${total}`,
+    uploadedAll: ({ n }) => (n === 1 ? '1 photo uploaded ✓' : `${n} photos uploaded ✓`),
+    failedSome: ({ n }) => (n === 1 ? '1 photo did not upload.' : `${n} photos did not upload.`),
+    retry: 'Try again',
+    autoTitle: 'Happens by itself:',
+    autoLogo: 'The logo goes bottom right',
+    autoSize: 'Photos are resized',
+    autoGps: "The phone's location (GPS) is removed",
+    autoPlace: ({ place }) => `Place on the map: ${place}`,
+    pickCover: 'Pick a cover ★ · remove what you do not need ✕',
+    cover: 'Cover', makeCover: 'Make it the cover', removePhoto: 'Remove the photo',
+    removeQuestion: 'Remove this photo?',
+    removeText: 'The photo leaves the gallery at once, also if the album is published. It cannot be brought back.',
+    remove: 'Remove', removed: 'The photo was removed.',
+    noPhotosYet: 'No photos yet. Add them with the button above.',
+    publish: 'Publish on the map', publishing: 'Publishing…',
+    needPhotos: 'Add at least one photo.',
+    needPlace: 'First say where this is on the map.',
+    publishedBox: 'Published! It is on the map now.',
+    fbPreview: 'This is how it will look on Facebook',
+    soFar: 'So far', views: 'opened', downloads: 'downloaded', shares: 'shared',
+    copyLink: 'Copy link for Facebook',
+    copied: 'Link copied. Paste it in the post.',
+    copyFailed: 'Could not copy. Press and hold the link to copy it.',
+    addMore: 'Add more photos', managePhotos: 'Photos',
+    hideFromMap: 'Hide from the map',
+    hideQuestion: 'Hide the album from the map?',
+    hideText: 'People will not see it until you publish it again. The photos stay.',
+    hide: 'Hide', hidden: 'The album is hidden from the map.',
+  },
+}
+
+const KEY = 'gallery_lang'
+let lang = localStorage.getItem(KEY) === 'en' ? 'en' : 'bg'
+const listeners = new Set()
+document.documentElement.lang = lang
+
+export function t(key, vars) {
+  const entry = STRINGS[lang][key] ?? STRINGS.bg[key] ?? key
+  return typeof entry === 'function' ? entry(vars ?? {}) : entry
+}
+
+export const locale = () => (lang === 'en' ? 'en-GB' : 'bg-BG')
+export const getLang = () => lang
+
+export function setLang(next) {
+  if (next === lang) return
+  lang = next
+  localStorage.setItem(KEY, next)
+  document.documentElement.lang = next
+  for (const listener of listeners) listener()
+}
+
+export function useLang() {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }, getLang)
+}
+
+// "14–16 ноември 2026" / "21 ноември 2026"
+export function tripDates(from, to) {
+  const day = (iso) => new Date(`${iso}T12:00:00`)
+  const full = { day: 'numeric', month: 'long', year: 'numeric' }
+  if (!from) return ''
+  if (!to || to === from) return day(from).toLocaleDateString(locale(), full)
+  const a = day(from)
+  const b = day(to)
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) {
+    return `${a.getDate()}–${b.toLocaleDateString(locale(), full)}`
+  }
+  return `${a.toLocaleDateString(locale(), { day: 'numeric', month: 'long' })} – ${b.toLocaleDateString(locale(), full)}`
+}
+
+// The place name in the chosen language
+export const placeName = (place) => (place ? place.name[lang] || place.name.bg : '')
+export const countryName = (place) => (place ? place.country[lang] || place.country.bg : '')

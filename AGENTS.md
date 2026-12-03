@@ -39,6 +39,10 @@ Read this file at the start of every session. It is the project map and the rule
 | `backend/auth.py` | Admin login (email + Argon2 hash), tokens, lockout after wrong tries |
 | `backend/config.py` | Reads settings from the environment or `backend/local-secrets.txt` |
 | `backend/tests/` | Tests; the database ones run on the TEST Supabase project only (`gallery_pytest*` schemas) |
+| `backend/demo_db.py`, `run_demo.py` | Made-up demo trips on the TEST project (`gallery_demo*` schemas) and the API on them (port 8003, login admin@demo.test, password `GALLERY_DEMO_PASSWORD` in local-secrets.txt) |
+| `frontend/` | The web app (React + Vite, port 5175). `/admin` is the aunt's app; the public map comes next |
+| `frontend/src/admin/` | Admin screens: `Login`, `Trips` (finished trips), `Album` (upload, cover, place, publish, link); `uploads.js` shrinks photos on the phone and sends two at a time |
+| `frontend/src/i18n.js` | Every text in BG and EN; screens call `t('key')` |
 | `docs/design/` | Approved design pictures and the throwaway sketch pages |
 | `docs/RESHENIYA.md` | Decisions log, one short entry per finished step |
 
@@ -46,6 +50,8 @@ Read this file at the start of every session. It is the project map and the rule
 - Once: `cd backend; python -m venv .venv; .venv\Scripts\python -m pip install -r requirements-dev.txt`
 - Tests: `cd backend; .venv\Scripts\python -m pytest -q tests` (database tests need `GALLERY_TEST_ADMIN_URL`, the TEST project's postgres address)
 - Set up the TEST database: `cd backend; .venv\Scripts\python setup_db.py [--dry-run]` (needs `GALLERY_ADMIN_DATABASE_URL`, `GALLERY_APP_DB_PASSWORD`)
+- Demo: `cd backend; .venv\Scripts\python demo_db.py` (once, or to reset), `.venv\Scripts\python run_demo.py`, then `cd frontend; npm run dev` and open http://localhost:5175/admin
+- Frontend build: `cd frontend; npm run build` (settings: `VITE_API_URL`, `VITE_PUBLIC_URL`)
 - Admin password hash: `cd backend; .venv\Scripts\python make_password_hash.py`
 - API settings: `GALLERY_DATABASE_URL` (as `gallery_app`), `GALLERY_ADMIN_EMAIL`, `GALLERY_PASSWORD_HASH`, `GALLERY_SECRET_KEY` (32+ chars), `GALLERY_FRONTEND_URL`; optional `GALLERY_FIRST_DAY` (2026-01-01), `GALLERY_MEDIA_DIR` (backend/media), `GALLERY_ENABLE_DOCS=1` (never on Render).
 

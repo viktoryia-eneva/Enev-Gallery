@@ -20,3 +20,4 @@ Thumbs.db
 
 # Photo files kept locally while developing
 backend/media/
+backend/media-demo/

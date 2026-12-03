@@ -19,12 +19,13 @@ class LocalStorage:
         self.base_url = base_url.rstrip("/")
 
     def _path(self, key: str) -> Path:
-        if not KEY.match(key) or ".." in key:
+        # Only lower-case letters, digits, "/", "_", "-" and "."; no "..", no
+        # empty part: such a key can only point inside the folder. (Checking
+        # with resolve() is unreliable on Windows while another upload is
+        # creating the same folder.)
+        if not KEY.match(key) or ".." in key or "//" in key or key.endswith("/"):
             raise ValueError(f"Not a safe file key: {key!r}")
-        path = (self.root / key).resolve()
-        if self.root not in path.parents:
-            raise ValueError(f"Not a safe file key: {key!r}")
-        return path
+        return self.root / key
 
     def put(self, key: str, data: bytes) -> None:
         path = self._path(key)

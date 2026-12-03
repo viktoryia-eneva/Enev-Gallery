@@ -21,7 +21,7 @@ Approved sketches are in [`docs/design/kartinki/ekrani`](docs/design/kartinki/ek
 
 ## Status
 - [x] Idea and design approved
-- [ ] Database schema, limited role and tests
+- [x] Database schema, limited role, first API routes and tests
 - [ ] Upload, logo and map position
 - [ ] Admin screens
 - [ ] Public gallery

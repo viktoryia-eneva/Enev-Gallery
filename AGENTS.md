@@ -25,8 +25,43 @@ Read this file at the start of every session. It is the project map and the rule
 - Opening a trip: camera flies down over the city (satellite), photos float above it as polaroids, card with "Разгледай снимките".
 - Map attribution (© OpenStreetMap, OpenFreeMap) must stay visible.
 
+## Map
+| Path | What |
+| --- | --- |
+| `backend/main.py` | API: `/auth/login`, admin routes (Bearer), public routes |
+| `backend/schema.py` | Gallery tables (`places`, `albums`, `photos`), role grants, row-level security; `READ_COLUMNS` is the only Management data the app may read |
+| `backend/setup_db.py` | Sets up the TEST database (refuses the real one for now) |
+| `backend/trips.py` | Trip dates ("is it over?") and readable links (`krayova-2026-11-14`) |
+| `backend/auth.py` | Admin login (email + Argon2 hash), tokens, lockout after wrong tries |
+| `backend/config.py` | Reads settings from the environment or `backend/local-secrets.txt` |
+| `backend/tests/` | Tests; the database ones run on the TEST Supabase project only (`gallery_pytest*` schemas) |
+| `docs/design/` | Approved design pictures and the throwaway sketch pages |
+| `docs/RESHENIYA.md` | Decisions log, one short entry per finished step |
+
+## Commands
+- Once: `cd backend; python -m venv .venv; .venv\Scripts\python -m pip install -r requirements-dev.txt`
+- Tests: `cd backend; .venv\Scripts\python -m pytest -q tests` (database tests need `GALLERY_TEST_ADMIN_URL`, the TEST project's postgres address)
+- Set up the TEST database: `cd backend; .venv\Scripts\python setup_db.py [--dry-run]` (needs `GALLERY_ADMIN_DATABASE_URL`, `GALLERY_APP_DB_PASSWORD`)
+- Admin password hash: `cd backend; .venv\Scripts\python make_password_hash.py`
+- API settings: `GALLERY_DATABASE_URL` (as `gallery_app`), `GALLERY_ADMIN_EMAIL`, `GALLERY_PASSWORD_HASH`, `GALLERY_SECRET_KEY` (32+ chars), `GALLERY_FRONTEND_URL`; optional `GALLERY_FIRST_DAY` (2026-01-01), `GALLERY_ENABLE_DOCS=1` (never on Render).
+
 ## Working rules
 - The owner wants ideas and design agreed before code. Ask before adding features that were not agreed.
 - Commit only when the owner asks; push to `origin` (GitHub) after committing when asked.
 - Never commit secrets: `backend/local-secrets.txt`, `.env*`, keys for Supabase, R2 or maps.
 - Database changes are made on the TEST Supabase project first.
+
+## Rules for all ENEV projects
+**Language.** Talk to the owner in Bulgarian. Code, comments and commit messages in English.
+
+**Modern web.** For any HTML, CSS or client-side JS work, use the `modern-web-guidance` skill first. Baseline target: **Baseline Widely available**. Prefer native platform features over custom JS or libraries.
+
+**Design must not look AI-generated.** No generic purple gradient hero, stock copy, or three identical icon cards. Use the ENEV brand and copy that sounds like the company. Ask about the look before inventing one.
+
+**Security and privacy.**
+- The shared database holds client names, phones and EGN numbers. Never paste them into external services, logs or commits.
+- Never commit secrets. Never send project data to unknown or "free" AI APIs.
+
+**Explaining the project.** Build first, explain the whole later. When a build step is finished, say so plainly ("✅ Стъпка X е готова") and explain it in 5–6 plain sentences: what, why, and how it fits the whole. No exercises, no terminal homework, no small isolated pieces. Add the same short entry to `docs/RESHENIYA.md` (the decisions log).
+
+**Workflow.** Plan before large changes. Ask before deleting data, changing the schema of the real database or pushing. Run the tests before saying a change is done.

@@ -8,6 +8,8 @@ PyJWT==2.15.1
 pwdlib[argon2]==0.4.2
 psycopg[binary]==3.3.9
 psycopg-pool==3.3.3
+pillow==13.0.0
+python-multipart==0.0.34
 
 # Their dependencies (pinned so every install is identical)
 annotated-doc==0.0.7

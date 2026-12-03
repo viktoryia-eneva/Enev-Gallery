@@ -22,7 +22,7 @@ Approved sketches are in [`docs/design/kartinki/ekrani`](docs/design/kartinki/ek
 ## Status
 - [x] Idea and design approved
 - [x] Database schema, limited role, first API routes and tests
-- [ ] Upload, logo and map position
+- [x] Upload, logo and map position (files kept locally until Cloudflare R2)
 - [ ] Admin screens
 - [ ] Public gallery
 - [ ] Facebook previews, BG / EN, phone check

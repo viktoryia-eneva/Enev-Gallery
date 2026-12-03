@@ -17,3 +17,6 @@ frontend/dist/
 # OS
 Thumbs.db
 .DS_Store
+
+# Photo files kept locally while developing
+backend/media/

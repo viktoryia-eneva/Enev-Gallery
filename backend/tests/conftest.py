@@ -8,6 +8,7 @@ SET ROLE to prove what the app can and cannot see.
 """
 import os
 import sys
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -16,6 +17,9 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
+
+# Photo files from the tests go to a throw-away folder, never backend/media
+os.environ["GALLERY_MEDIA_DIR"] = tempfile.mkdtemp(prefix="gallery-pytest-media-")
 
 import schema  # noqa: E402
 from config import setting  # noqa: E402
@@ -96,6 +100,31 @@ def db():
 TEST_EMAIL = "admin@example.test"
 TEST_PASSWORD = "test-password-only-for-tests"
 _hash_cache: dict[str, str] = {}
+
+
+# What the map search "finds" in the tests (no internet is used)
+FAKE_PLACES = {
+    "Крайова": {"lat": "44.3302", "lon": "23.7949", "addresstype": "city", "name": "Крайова",
+                "namedetails": {"name": "Craiova", "name:bg": "Крайова", "name:en": "Craiova"},
+                "address": {"country_code": "ro", "country": "România"}},
+    "Рилски манастир": {"lat": "42.1335", "lon": "23.3403", "addresstype": "tourism",
+                        "name": "Рилски манастир",
+                        "namedetails": {"name": "Рилски манастир", "name:en": "Rila Monastery"},
+                        "address": {"country_code": "bg"}},
+}
+
+
+@pytest.fixture(autouse=True)
+def fake_map_search(monkeypatch):
+    import places
+    asked = []
+
+    def search(text):
+        asked.append(text)
+        return [FAKE_PLACES[text]] if text in FAKE_PLACES else []
+
+    monkeypatch.setattr(places, "search", search)
+    return asked
 
 
 @pytest.fixture()

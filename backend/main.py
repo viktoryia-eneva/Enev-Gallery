@@ -6,22 +6,33 @@ Two kinds of callers:
 
 Trips are read from the Management System table (SRC) – only their name and
 dates – and never changed. Everything the gallery writes goes to APP tables.
+Photo files go to `storage` (a folder for now, Cloudflare R2 when live).
 """
+import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import auth
+import photos as photo_files
+import places
 import trips
 from config import setting
 from database import APP, SRC, close_pool, get_connection
+from storage import default_storage
 
 FRONTEND_URL = setting("GALLERY_FRONTEND_URL", "http://localhost:5173").rstrip("/")
 # Trips before this day are never offered for an album (the gallery starts in 2026)
 FIRST_DAY = trips.parse_day(setting("GALLERY_FIRST_DAY", "2026-01-01"))
+
+storage = default_storage()
+storage.root.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
@@ -44,19 +55,26 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
-    expose_headers=["Retry-After"],
+    expose_headers=["Retry-After", "Content-Disposition"],
 )
 
 
 @app.middleware("http")
 async def safety_headers(request, call_next):
     response = await call_next(request)
-    response.headers.setdefault("Cache-Control", "no-store")
+    if request.url.path.startswith("/media/"):
+        # A photo file never changes: a new photo always gets a new name
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        response.headers.setdefault("Cache-Control", "no-store")
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-Content-Type-Options"] = "nosniff"
     if request.url.path.startswith(("/admin", "/auth")):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
+
+
+app.mount("/media", StaticFiles(directory=storage.root), name="media")
 
 
 # ---------------------------------------------------------------------------
@@ -66,6 +84,14 @@ async def safety_headers(request, call_next):
 class LoginRequest(BaseModel):
     email: str = Field(max_length=200)
     password: str = Field(max_length=200)
+
+
+class CoverRequest(BaseModel):
+    photo_id: uuid.UUID
+
+
+class PlaceRequest(BaseModel):
+    text: str = Field(min_length=2, max_length=200)
 
 
 def client_address(request: Request) -> str:
@@ -99,6 +125,97 @@ def login(body: LoginRequest, request: Request):
         raise HTTPException(status_code=401, detail="Wrong email or password")
     auth.clear_failures(client)
     return {"access_token": auth.create_access_token(), "token_type": "bearer"}
+
+
+# ---------------------------------------------------------------------------
+# Shared pieces
+# ---------------------------------------------------------------------------
+
+def photo_json(row: dict) -> dict:
+    return {
+        "id": row["id"],
+        "width": row["width"],
+        "height": row["height"],
+        "thumb_url": storage.url(row["thumb_key"]),
+        "url": storage.url(row["file_key"]),
+        "download_count": row["download_count"],
+    }
+
+
+def place_json(row: dict) -> dict | None:
+    if row.get("lat") is None:
+        return None
+    return {
+        "name": {"bg": row["name_bg"], "en": row["name_en"]},
+        "country": {"bg": row["country_bg"], "en": row["country_en"]},
+        "lat": row["lat"],
+        "lng": row["lng"],
+    }
+
+
+def album_photos(connection, trip_id: int) -> list[dict]:
+    return connection.execute(
+        f"""
+        SELECT id, width, height, file_key, thumb_key, download_count FROM {APP}.photos
+        WHERE trip_id = %s ORDER BY position, created_at
+        """,
+        (trip_id,),
+    ).fetchall()
+
+
+def remember_place(connection, destination: str, found: dict, source: str) -> int:
+    """Keep where a destination is; an existing answer is replaced."""
+    return connection.execute(
+        f"""
+        INSERT INTO {APP}.places
+            (lookup, name_bg, name_en, country_bg, country_en, lat, lng, source)
+        VALUES (%(lookup)s, %(name_bg)s, %(name_en)s, %(country_bg)s, %(country_en)s,
+                %(lat)s, %(lng)s, %(source)s)
+        ON CONFLICT (lookup) DO UPDATE SET
+            name_bg = EXCLUDED.name_bg, name_en = EXCLUDED.name_en,
+            country_bg = EXCLUDED.country_bg, country_en = EXCLUDED.country_en,
+            lat = EXCLUDED.lat, lng = EXCLUDED.lng, source = EXCLUDED.source
+        RETURNING id
+        """,
+        {**found, "lookup": places.lookup_key(destination), "source": source},
+    ).fetchone()["id"]
+
+
+def place_for(connection, destination: str) -> int | None:
+    """The remembered place of a destination, searched once if new."""
+    known = connection.execute(
+        f"SELECT id FROM {APP}.places WHERE lookup = %s", (places.lookup_key(destination),)
+    ).fetchone()
+    if known:
+        return known["id"]
+    found = places.find(destination)
+    return remember_place(connection, destination, found, "auto") if found else None
+
+
+def finished_trip(connection, trip_id: int) -> dict:
+    trip = connection.execute(
+        f"SELECT id, destination, departure_date, return_date FROM {SRC}.trips WHERE id = %s",
+        (trip_id,),
+    ).fetchone()
+    if trip is None:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    if not trips.is_over(trip):
+        raise HTTPException(status_code=409, detail="The trip is not over yet")
+    return trip
+
+
+def album_or_404(connection, trip_id: int) -> dict:
+    album = connection.execute(
+        f"""
+        SELECT a.*, t.destination, t.departure_date, t.return_date
+        FROM {APP}.albums a JOIN {SRC}.trips t ON t.id = a.trip_id
+        WHERE a.trip_id = %s
+        """,
+        (trip_id,),
+    ).fetchone()
+    if album is None:
+        raise HTTPException(status_code=404, detail="Open the album first")
+    return album
 
 
 # ---------------------------------------------------------------------------
@@ -150,37 +267,187 @@ def admin_trips():
 
 @app.post("/admin/trips/{trip_id}/album", dependencies=[Depends(require_admin)])
 def open_album(trip_id: int):
-    """Start (or return) the album of a finished trip. It stays a draft."""
+    """Start (or return) the album of a finished trip. It stays a draft.
+    The destination is placed on the map by itself when it can be."""
     with get_connection() as connection:
-        trip = connection.execute(
-            f"SELECT id, destination, departure_date, return_date FROM {SRC}.trips WHERE id = %s",
-            (trip_id,),
-        ).fetchone()
-        if trip is None:
-            raise HTTPException(status_code=404, detail="Trip not found")
-        if not trips.is_over(trip):
-            raise HTTPException(status_code=409, detail="The trip is not over yet")
-
+        trip = finished_trip(connection, trip_id)
         existing = connection.execute(
-            f"SELECT slug, status FROM {APP}.albums WHERE trip_id = %s", (trip_id,)
+            f"SELECT 1 FROM {APP}.albums WHERE trip_id = %s", (trip_id,)
         ).fetchone()
-        if existing:
-            return {"trip_id": trip_id, **existing}
+        if not existing:
+            base = trips.make_slug(trip["destination"], trip["departure_date"])
+            slug, n = base, 1
+            while connection.execute(
+                f"SELECT 1 FROM {APP}.albums WHERE slug = %s", (slug,)
+            ).fetchone():
+                n += 1
+                slug = f"{base}-{n}"
+            try:
+                connection.execute(
+                    f"INSERT INTO {APP}.albums (trip_id, slug, place_id) VALUES (%s, %s, %s)",
+                    (trip_id, slug, place_for(connection, trip["destination"])),
+                )
+            except psycopg.errors.UniqueViolation:
+                raise HTTPException(status_code=409, detail="Try again")
+    return admin_album(trip_id)
 
-        base = trips.make_slug(trip["destination"], trip["departure_date"])
-        slug, n = base, 1
-        while connection.execute(
-            f"SELECT 1 FROM {APP}.albums WHERE slug = %s", (slug,)
-        ).fetchone():
-            n += 1
-            slug = f"{base}-{n}"
-        try:
+
+@app.get("/admin/trips/{trip_id}", dependencies=[Depends(require_admin)])
+def admin_album(trip_id: int):
+    with get_connection() as connection:
+        album = album_or_404(connection, trip_id)
+        place = connection.execute(
+            f"SELECT * FROM {APP}.places WHERE id = %s", (album["place_id"],)
+        ).fetchone() if album["place_id"] else None
+        rows = album_photos(connection, trip_id)
+    return {
+        "trip_id": trip_id,
+        "destination": album["destination"],
+        "departure_date": trips.parse_day(album["departure_date"]),
+        "return_date": trips.parse_day(album["return_date"]),
+        "slug": album["slug"],
+        "status": album["status"],
+        "place": place_json(place) if place else None,
+        "needs_place": place is None,
+        "cover_photo_id": album["cover_photo_id"],
+        "photos": [photo_json(row) for row in rows],
+        "stats": {
+            "views": album["view_count"],
+            "shares": album["share_count"],
+            "downloads": sum(row["download_count"] for row in rows),
+        },
+    }
+
+
+@app.post("/admin/trips/{trip_id}/photos", dependencies=[Depends(require_admin)])
+def upload_photo(trip_id: int, file: UploadFile = File(...)):
+    """One photo per request, so a phone can show progress and retry one."""
+    data = file.file.read(photo_files.MAX_UPLOAD_BYTES + 1)
+    with get_connection() as connection:
+        album = album_or_404(connection, trip_id)
+    try:
+        made = photo_files.process(data)
+    except photo_files.NotAPhoto as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+    photo_id = uuid.uuid4()
+    file_key = f"{album['slug']}/{photo_id}.jpg"
+    thumb_key = f"{album['slug']}/{photo_id}-t.jpg"
+    storage.put(file_key, made["full"])
+    storage.put(thumb_key, made["thumb"])
+    try:
+        with get_connection() as connection:
+            row = connection.execute(
+                f"""
+                INSERT INTO {APP}.photos (id, trip_id, position, file_key, thumb_key, width, height, bytes)
+                VALUES (%s, %s,
+                        (SELECT coalesce(max(position) + 1, 0) FROM {APP}.photos WHERE trip_id = %s),
+                        %s, %s, %s, %s, %s)
+                RETURNING id, width, height, file_key, thumb_key, download_count
+                """,
+                (photo_id, trip_id, trip_id, file_key, thumb_key,
+                 made["width"], made["height"], len(made["full"])),
+            ).fetchone()
             connection.execute(
-                f"INSERT INTO {APP}.albums (trip_id, slug) VALUES (%s, %s)", (trip_id, slug)
+                f"UPDATE {APP}.albums SET cover_photo_id = %s "
+                f"WHERE trip_id = %s AND cover_photo_id IS NULL",
+                (photo_id, trip_id),
             )
-        except psycopg.errors.UniqueViolation:
-            raise HTTPException(status_code=409, detail="Try again")
-    return {"trip_id": trip_id, "slug": slug, "status": "draft"}
+    except Exception:
+        storage.delete(file_key)
+        storage.delete(thumb_key)
+        raise
+    return photo_json(row)
+
+
+@app.delete("/admin/photos/{photo_id}", dependencies=[Depends(require_admin)])
+def delete_photo(photo_id: uuid.UUID):
+    """Gone at once, also from a published album (a person may ask for it)."""
+    with get_connection() as connection:
+        row = connection.execute(
+            f"DELETE FROM {APP}.photos WHERE id = %s RETURNING trip_id, file_key, thumb_key",
+            (photo_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        # If it was the cover, the first remaining photo becomes the cover
+        connection.execute(
+            f"""
+            UPDATE {APP}.albums SET cover_photo_id = (
+                SELECT id FROM {APP}.photos WHERE trip_id = %(trip)s
+                ORDER BY position, created_at LIMIT 1)
+            WHERE trip_id = %(trip)s AND cover_photo_id IS NULL
+            """,
+            {"trip": row["trip_id"]},
+        )
+    storage.delete(row["file_key"])
+    storage.delete(row["thumb_key"])
+    return {"deleted": str(photo_id)}
+
+
+@app.put("/admin/trips/{trip_id}/cover", dependencies=[Depends(require_admin)])
+def set_cover(trip_id: int, body: CoverRequest):
+    with get_connection() as connection:
+        album_or_404(connection, trip_id)
+        updated = connection.execute(
+            f"""
+            UPDATE {APP}.albums SET cover_photo_id = %s
+            WHERE trip_id = %s
+              AND EXISTS (SELECT 1 FROM {APP}.photos WHERE id = %s AND trip_id = %s)
+            RETURNING trip_id
+            """,
+            (body.photo_id, trip_id, body.photo_id, trip_id),
+        ).fetchone()
+    if updated is None:
+        raise HTTPException(status_code=404, detail="That photo is not in this album")
+    return {"cover_photo_id": body.photo_id}
+
+
+@app.put("/admin/trips/{trip_id}/place", dependencies=[Depends(require_admin)])
+def set_place(trip_id: int, body: PlaceRequest):
+    """The admin's answer to "Къде е това?". It is remembered for every
+    trip with the same destination."""
+    found = places.find_any(body.text)
+    if found is None:
+        raise HTTPException(status_code=422, detail="No place with that name was found")
+    with get_connection() as connection:
+        album = album_or_404(connection, trip_id)
+        place_id = remember_place(connection, album["destination"], found, "admin")
+        connection.execute(
+            f"UPDATE {APP}.albums SET place_id = %s WHERE trip_id = %s", (place_id, trip_id)
+        )
+    return {"place": place_json(found)}
+
+
+@app.post("/admin/trips/{trip_id}/publish", dependencies=[Depends(require_admin)])
+def publish(trip_id: int):
+    with get_connection() as connection:
+        album = album_or_404(connection, trip_id)
+        if album["place_id"] is None:
+            raise HTTPException(status_code=409, detail="The album needs a place on the map")
+        if not connection.execute(
+            f"SELECT 1 FROM {APP}.photos WHERE trip_id = %s", (trip_id,)
+        ).fetchone():
+            raise HTTPException(status_code=409, detail="The album has no photos")
+        connection.execute(
+            f"""
+            UPDATE {APP}.albums SET status = 'published',
+                   published_at = coalesce(published_at, %s)
+            WHERE trip_id = %s
+            """,
+            (datetime.now(timezone.utc), trip_id),
+        )
+    return {"status": "published", "slug": album["slug"]}
+
+
+@app.post("/admin/trips/{trip_id}/unpublish", dependencies=[Depends(require_admin)])
+def unpublish(trip_id: int):
+    with get_connection() as connection:
+        album_or_404(connection, trip_id)
+        connection.execute(
+            f"UPDATE {APP}.albums SET status = 'draft' WHERE trip_id = %s", (trip_id,)
+        )
+    return {"status": "draft"}
 
 
 # ---------------------------------------------------------------------------
@@ -189,12 +456,14 @@ def open_album(trip_id: int):
 
 PUBLIC_ALBUM = f"""
     SELECT a.trip_id, a.slug, t.destination, t.departure_date, t.return_date,
-           a.subtitle_bg, a.subtitle_en, a.cover_photo_id, a.published_at,
+           a.subtitle_bg, a.subtitle_en, a.published_at,
            pl.name_bg, pl.name_en, pl.country_bg, pl.country_en, pl.lat, pl.lng,
+           c.thumb_key AS cover_thumb_key, c.file_key AS cover_file_key,
            (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = a.trip_id) AS photo_count
     FROM {APP}.albums a
     JOIN {SRC}.trips t ON t.id = a.trip_id
     LEFT JOIN {APP}.places pl ON pl.id = a.place_id
+    LEFT JOIN {APP}.photos c ON c.id = a.cover_photo_id
     WHERE a.status = 'published'
 """
 
@@ -206,13 +475,11 @@ def public_album(row: dict) -> dict:
         "departure_date": trips.parse_day(row["departure_date"]),
         "return_date": trips.parse_day(row["return_date"]),
         "subtitle": {"bg": row["subtitle_bg"], "en": row["subtitle_en"]},
-        "place": None if row["lat"] is None else {
-            "name": {"bg": row["name_bg"], "en": row["name_en"]},
-            "country": {"bg": row["country_bg"], "en": row["country_en"]},
-            "lat": row["lat"],
-            "lng": row["lng"],
+        "place": place_json(row),
+        "cover": None if row["cover_file_key"] is None else {
+            "thumb_url": storage.url(row["cover_thumb_key"]),
+            "url": storage.url(row["cover_file_key"]),
         },
-        "cover_photo_id": row["cover_photo_id"],
         "photo_count": row["photo_count"],
     }
 
@@ -231,11 +498,44 @@ def public_album_page(slug: str):
         row = connection.execute(PUBLIC_ALBUM + " AND a.slug = %s", (slug,)).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Album not found")
-        photos = connection.execute(
+        rows = album_photos(connection, row["trip_id"])
+    return {**public_album(row), "photos": [photo_json(r) for r in rows]}
+
+
+@app.post("/public/albums/{slug}/{counter}")
+def count_album(slug: str, counter: str):
+    """Somebody opened the album ('view') or pressed share ('share')."""
+    column = {"view": "view_count", "share": "share_count"}.get(counter)
+    if column is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    with get_connection() as connection:
+        done = connection.execute(
+            f"UPDATE {APP}.albums SET {column} = {column} + 1 "
+            f"WHERE slug = %s AND status = 'published' RETURNING 1",
+            (slug,),
+        ).fetchone()
+    if done is None:
+        raise HTTPException(status_code=404, detail="Album not found")
+    return {"ok": True}
+
+
+@app.get("/public/photos/{photo_id}/download")
+def download_photo(photo_id: uuid.UUID):
+    """The photo as a file named after the trip, counted as one download."""
+    with get_connection() as connection:
+        row = connection.execute(
             f"""
-            SELECT id, width, height, download_count FROM {APP}.photos
-            WHERE trip_id = %s ORDER BY position, created_at
+            UPDATE {APP}.photos p SET download_count = download_count + 1
+            FROM {APP}.albums a
+            WHERE p.id = %s AND a.trip_id = p.trip_id AND a.status = 'published'
+            RETURNING p.file_key, a.slug,
+                (SELECT count(*) FROM {APP}.photos q
+                 WHERE q.trip_id = p.trip_id
+                   AND (q.position, q.created_at) < (p.position, p.created_at)) AS place_in_album
             """,
-            (row["trip_id"],),
-        ).fetchall()
-    return {**public_album(row), "photos": photos}
+            (photo_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    name = f"enev-{row['slug']}-{row['place_in_album'] + 1:03}.jpg"
+    return FileResponse(storage.file(row["file_key"]), media_type="image/jpeg", filename=name)

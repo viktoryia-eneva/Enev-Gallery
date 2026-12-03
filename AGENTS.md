@@ -32,6 +32,10 @@ Read this file at the start of every session. It is the project map and the rule
 | `backend/schema.py` | Gallery tables (`places`, `albums`, `photos`), role grants, row-level security; `READ_COLUMNS` is the only Management data the app may read |
 | `backend/setup_db.py` | Sets up the TEST database (refuses the real one for now) |
 | `backend/trips.py` | Trip dates ("is it over?") and readable links (`krayova-2026-11-14`) |
+| `backend/photos.py` | Upload processing: upright, max 2560 px, logo burned in bottom-right, 800 px thumb, all metadata (GPS) dropped |
+| `backend/places.py` | Finds a destination on the map once (OpenStreetMap Nominatim, 1 request/s, only the destination text is sent) |
+| `backend/storage.py` | Photo files: a local folder (`backend/media`, served at `/media`) until Cloudflare R2 replaces it |
+| `backend/assets/logo.png` | The round logo burned into photos; made by `tools/make_logo.py` from `docs/design/logo.webp` |
 | `backend/auth.py` | Admin login (email + Argon2 hash), tokens, lockout after wrong tries |
 | `backend/config.py` | Reads settings from the environment or `backend/local-secrets.txt` |
 | `backend/tests/` | Tests; the database ones run on the TEST Supabase project only (`gallery_pytest*` schemas) |
@@ -43,7 +47,7 @@ Read this file at the start of every session. It is the project map and the rule
 - Tests: `cd backend; .venv\Scripts\python -m pytest -q tests` (database tests need `GALLERY_TEST_ADMIN_URL`, the TEST project's postgres address)
 - Set up the TEST database: `cd backend; .venv\Scripts\python setup_db.py [--dry-run]` (needs `GALLERY_ADMIN_DATABASE_URL`, `GALLERY_APP_DB_PASSWORD`)
 - Admin password hash: `cd backend; .venv\Scripts\python make_password_hash.py`
-- API settings: `GALLERY_DATABASE_URL` (as `gallery_app`), `GALLERY_ADMIN_EMAIL`, `GALLERY_PASSWORD_HASH`, `GALLERY_SECRET_KEY` (32+ chars), `GALLERY_FRONTEND_URL`; optional `GALLERY_FIRST_DAY` (2026-01-01), `GALLERY_ENABLE_DOCS=1` (never on Render).
+- API settings: `GALLERY_DATABASE_URL` (as `gallery_app`), `GALLERY_ADMIN_EMAIL`, `GALLERY_PASSWORD_HASH`, `GALLERY_SECRET_KEY` (32+ chars), `GALLERY_FRONTEND_URL`; optional `GALLERY_FIRST_DAY` (2026-01-01), `GALLERY_MEDIA_DIR` (backend/media), `GALLERY_ENABLE_DOCS=1` (never on Render).
 
 ## Working rules
 - The owner wants ideas and design agreed before code. Ask before adding features that were not agreed.

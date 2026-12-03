@@ -2,7 +2,7 @@
 // and the download button. A native <dialog>: Esc and the back gesture close it.
 import { useEffect, useRef } from 'react'
 import { gallery, media } from '../api.js'
-import { t } from '../i18n.js'
+import { t, tripName } from '../i18n.js'
 
 export default function Lightbox({ album, index, onIndex, onClose }) {
   const ref = useRef(null)
@@ -30,7 +30,7 @@ export default function Lightbox({ album, index, onIndex, onClose }) {
     <dialog
       ref={ref}
       className="lightbox"
-      aria-label={album.destination}
+      aria-label={tripName(album)}
       onClose={onClose}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight') step(1)
@@ -49,12 +49,12 @@ export default function Lightbox({ album, index, onIndex, onClose }) {
         <>
           <div className="lb-top">
             <img src="/favicon.png" alt="" width="36" height="36" />
-            <span>{album.destination}</span>
+            <span>{tripName(album)}</span>
             <span className="lb-count">{t('photoOf', { i: index + 1, n: photos.length })}</span>
             <form method="dialog"><button className="lb-x" aria-label={t('close')}>✕</button></form>
           </div>
           <div className="lb-stage">
-            <img key={photo.id} src={media(photo.url)} alt={`${album.destination} ${index + 1}`}
+            <img key={photo.id} src={media(photo.url)} alt={`${tripName(album)} ${index + 1}`}
                  width={photo.width} height={photo.height} />
             {photos.length > 1 && (
               <>

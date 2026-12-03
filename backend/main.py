@@ -603,3 +603,26 @@ def download_album(slug: str):
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="enev-{slug}.zip"'},
     )
+
+
+@app.get("/public/albums/{slug}/og.jpg")
+def share_picture(slug: str):
+    """The picture Facebook and Viber show for the album's link."""
+    with get_connection() as connection:
+        row = connection.execute(
+            f"""
+            SELECT c.id, c.file_key FROM {APP}.albums a
+            JOIN {APP}.photos c ON c.id = coalesce(a.cover_photo_id, (
+                SELECT id FROM {APP}.photos WHERE trip_id = a.trip_id ORDER BY position, created_at LIMIT 1))
+            WHERE a.slug = %s AND a.status = 'published'
+            """,
+            (slug,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Album not found")
+    key = f"og/{slug}-{str(row['id'])[:8]}.jpg"
+    path = storage.file(key)
+    if not path.exists():
+        storage.put(key, photo_files.share_image(storage.file(row["file_key"]).read_bytes()))
+    return FileResponse(path, media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})

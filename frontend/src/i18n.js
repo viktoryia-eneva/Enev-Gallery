@@ -217,3 +217,10 @@ export function tripDates(from, to) {
 // The place name in the chosen language
 export const placeName = (place) => (place ? place.name[lang] || place.name.bg : '')
 export const countryName = (place) => (place ? place.country[lang] || place.country.bg : '')
+
+// A trip named just after its town ("Истанбул") is shown in the page's
+// language ("Istanbul"); longer names stay as the office wrote them
+export const tripName = (album) =>
+  album.place && album.destination.trim().toLowerCase() === album.place.name.bg.trim().toLowerCase()
+    ? placeName(album.place)
+    : album.destination

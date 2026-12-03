@@ -23,7 +23,8 @@ Read this file at the start of every session. It is the project map and the rule
 - **No route lines** from Sofia. **No year filter** until trips span more than one year (they started in 2026).
 - Trips are polaroids with a pin, handwritten city name and photo count. Close polaroids must group on phones so they never cover each other or Sofia.
 - Opening a trip: camera flies down over the city (satellite), photos float above it as polaroids, card with "Разгледай снимките".
-- Map attribution (© OpenStreetMap, OpenFreeMap) must stay visible.
+- Map attribution (© OpenStreetMap, OpenFreeMap, and Esri for the satellite) must stay visible.
+- Satellite: Esri World Imagery. For the live site use a free ArcGIS developer key (2 million tiles a month) via `VITE_SATELLITE_TILES`; the keyless address is only for building. MapTiler's free plan is non-commercial, so it is not an option.
 
 ## Map
 | Path | What |
@@ -32,6 +33,7 @@ Read this file at the start of every session. It is the project map and the rule
 | `backend/schema.py` | Gallery tables (`places`, `albums`, `photos`), role grants, row-level security; `READ_COLUMNS` is the only Management data the app may read |
 | `backend/setup_db.py` | Sets up the TEST database (refuses the real one for now) |
 | `backend/trips.py` | Trip dates ("is it over?") and readable links (`krayova-2026-11-14`) |
+| `backend/server.py` | The live site: built web app + API under `/api` on one address; writes the Facebook/Viber tags (title, dates, 1200x630 picture) into each album page |
 | `backend/photos.py` | Upload processing: upright, max 2560 px, logo burned in bottom-right, 800 px thumb, all metadata (GPS) dropped |
 | `backend/places.py` | Finds a destination on the map once (OpenStreetMap Nominatim, 1 request/s, only the destination text is sent) |
 | `backend/storage.py` | Photo files: a local folder (`backend/media`, served at `/media`) until Cloudflare R2 replaces it |
@@ -53,7 +55,9 @@ Read this file at the start of every session. It is the project map and the rule
 - Tests: `cd backend; .venv\Scripts\python -m pytest -q tests` (database tests need `GALLERY_TEST_ADMIN_URL`, the TEST project's postgres address)
 - Set up the TEST database: `cd backend; .venv\Scripts\python setup_db.py [--dry-run]` (needs `GALLERY_ADMIN_DATABASE_URL`, `GALLERY_APP_DB_PASSWORD`)
 - Demo: `cd backend; .venv\Scripts\python demo_db.py` (once, or to reset), `.venv\Scripts\python run_demo.py`, then `cd frontend; npm run dev` and open http://localhost:5175/admin
-- Frontend build: `cd frontend; npm run build` (settings: `VITE_API_URL`, `VITE_PUBLIC_URL`)
+- Frontend build: `cd frontend; npm run build` (settings: `VITE_API_URL` (default `/api`), `VITE_PUBLIC_URL`, `VITE_SATELLITE_TILES`)
+- Whole site as it runs live, on demo data: build the frontend, then `cd backend; .venv\Scripts\python run_demo.py --site` and open http://localhost:8000
+- Live start command: `uvicorn server:site` (settings: `GALLERY_PUBLIC_URL`, `GALLERY_DIST_DIR`)
 - Admin password hash: `cd backend; .venv\Scripts\python make_password_hash.py`
 - API settings: `GALLERY_DATABASE_URL` (as `gallery_app`), `GALLERY_ADMIN_EMAIL`, `GALLERY_PASSWORD_HASH`, `GALLERY_SECRET_KEY` (32+ chars), `GALLERY_FRONTEND_URL`; optional `GALLERY_FIRST_DAY` (2026-01-01), `GALLERY_MEDIA_DIR` (backend/media), `GALLERY_ENABLE_DOCS=1` (never on Render).
 

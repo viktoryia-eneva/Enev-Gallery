@@ -101,3 +101,22 @@ def process(data: bytes) -> dict:
         "width": full.width,
         "height": full.height,
     }
+
+
+OG_SIZE = (1200, 630)
+
+
+def share_image(data: bytes) -> bytes:
+    """The 1200x630 picture Facebook shows for a link, cut from the cover.
+    The cut keeps the bottom of the photo, so the logo (bottom-right) stays."""
+    with Image.open(BytesIO(data)) as source:
+        photo = source.convert("RGB")
+    ratio = OG_SIZE[0] / OG_SIZE[1]
+    if photo.width / photo.height > ratio:
+        width = round(photo.height * ratio)
+        box = (photo.width - width, 0, photo.width, photo.height)  # keep the right side
+    else:
+        height = round(photo.width / ratio)
+        box = (0, photo.height - height, photo.width, photo.height)  # keep the bottom
+    picture = photo.crop(box).resize(OG_SIZE, Image.Resampling.LANCZOS)
+    return _jpeg(picture, 84)

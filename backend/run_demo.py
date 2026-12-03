@@ -51,4 +51,8 @@ if __name__ == "__main__":
     import auth  # after the settings above
 
     os.environ["GALLERY_PASSWORD_HASH"] = auth.hash_password(demo_secret("GALLERY_DEMO_PASSWORD", 9))
-    uvicorn.run("main:app", host="127.0.0.1", port=8003)
+    if "--site" in sys.argv:
+        os.environ["GALLERY_PUBLIC_URL"] = "http://localhost:8000"
+        uvicorn.run("server:site", host="127.0.0.1", port=8000)
+    else:
+        uvicorn.run("main:app", host="127.0.0.1", port=8003)

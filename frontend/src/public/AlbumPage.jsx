@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { FACEBOOK_URL, SITE_URL, gallery, media } from '../api.js'
 import { go } from '../nav.js'
-import { countryName, t, tripDates } from '../i18n.js'
+import { countryName, t, tripDates, tripName } from '../i18n.js'
 import { LangSwitch } from '../ui.jsx'
 
 // The map library is big: it loads only on pages that show the map
@@ -25,7 +25,7 @@ export default function AlbumPage({ slug }) {
     }
     gallery.album(slug).then((data) => {
       setAlbum(data)
-      document.title = `${data.destination} · ${t('brandName')}`
+      document.title = `${tripName(data)} · ${t('brandName')}`
       // One view per visit, not per reload
       const seen = `gallery_seen_${slug}`
       if (!sessionStorage.getItem(seen)) {
@@ -78,7 +78,7 @@ export default function AlbumPage({ slug }) {
         <div className="hero-info">
           <div>
             <p className="eyebrow">{countryName(album.place)} · {tripDates(album.departure_date, album.return_date)}</p>
-            <h1>{album.destination}</h1>
+            <h1>{tripName(album)}</h1>
             <p className="hero-sub">{album.subtitle?.bg && `${album.subtitle.bg} · `}{t('photos', { n: album.photos.length })}</p>
             <p className="hero-note hand">{t('findYourself')}</p>
           </div>
@@ -102,7 +102,7 @@ export default function AlbumPage({ slug }) {
           {photos.map((photo) => (
             <li key={photo.id}>
               <button type="button" onClick={() => setOpen(photo.position)}
-                      aria-label={`${album.destination} ${photo.position + 1}`}>
+                      aria-label={`${tripName(album)} ${photo.position + 1}`}>
                 <img src={media(photo.thumb_url)} alt="" loading="lazy" decoding="async"
                      width={photo.width} height={photo.height} />
                 {photo.download_count > 0 && <span className="dl">⬇ {photo.download_count}</span>}

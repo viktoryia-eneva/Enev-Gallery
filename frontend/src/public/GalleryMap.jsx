@@ -10,6 +10,18 @@ import { countryName, getLang, placeName, t, tripDates } from '../i18n.js'
 import { HOME_BOUNDS, SOFIA, STYLE_URL, recolour, showSatellite } from './mapStyle.js'
 import { shareAlbum } from './share.js'
 
+// The map's own help texts and buttons, in the page's language
+const MAP_TEXTS = {
+  bg: {
+    'CooperativeGesturesHandler.WindowsHelpText': 'Използвай Ctrl + колелцето, за да приближиш картата',
+    'CooperativeGesturesHandler.MacHelpText': 'Използвай ⌘ + колелцето, за да приближиш картата',
+    'CooperativeGesturesHandler.MobileHelpText': 'Използвай два пръста, за да местиш картата',
+    'NavigationControl.ZoomIn': 'Приближи', 'NavigationControl.ZoomOut': 'Отдалечи',
+    'AttributionControl.ToggleAttribution': 'Покажи източниците на картата',
+  },
+  en: {},
+}
+
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const isPhone = () => innerWidth < 640
 // Room for the title on top and the buttons below; polaroids rise above their town
@@ -81,6 +93,7 @@ export default function GalleryMap({ albums, embedded = false, arriveSlug, onOpe
       fitBoundsOptions: { padding: homePadding() },
       attributionControl: { compact: true },
       cooperativeGestures: embedded,
+      locale: MAP_TEXTS[getLang()],
       maxPitch: 70,
       dragRotate: false,
     })

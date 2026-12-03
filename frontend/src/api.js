@@ -1,7 +1,9 @@
 // Talks to the ENEV Gallery API. The admin keeps a login token in this
 // browser; nothing else is stored.
 
-const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8003').replace(/\/$/, '')
+// Built for the live site the API sits on the same address under /api;
+// while developing it is the demo API on port 8003
+const BASE = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:8003')).replace(/\/$/, '')
 // The address people open; the album link is PUBLIC_URL/<slug>
 export const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL || location.origin).replace(/\/$/, '')
 const TOKEN_KEY = 'gallery_token'

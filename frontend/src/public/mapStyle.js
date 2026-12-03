@@ -3,7 +3,10 @@
 // satellite layer that fades in when the camera arrives over a town.
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
-export const SATELLITE_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+// Esri World Imagery. For the live site set VITE_SATELLITE_TILES to the keyed
+// ArcGIS address (free developer account, 2 million tiles a month)
+export const SATELLITE_TILES = import.meta.env.VITE_SATELLITE_TILES
+  || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
 
 // Bulgaria and its neighbours: the view the map opens with
 export const HOME_BOUNDS = [[19.3, 39.9], [29.6, 45.9]]

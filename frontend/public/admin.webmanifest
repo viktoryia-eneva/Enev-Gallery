@@ -1,7 +1,7 @@
 {
   "id": "/admin",
-  "name": "Спомени от пътя · Админ",
-  "short_name": "Галерия",
+  "name": "Enev Gallery · Спомени от пътя",
+  "short_name": "Enev Gallery",
   "description": "Качване на снимки от екскурзиите на Enev Group Holiday",
   "lang": "bg",
   "start_url": "/admin",

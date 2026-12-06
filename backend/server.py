@@ -123,7 +123,7 @@ def page(meta: dict, status: int = 200, robots: str | None = None, app: bool = F
         tags += [
             '<link rel="manifest" href="/admin.webmanifest" />',
             '<meta name="apple-mobile-web-app-capable" content="yes" />',
-            '<meta name="apple-mobile-web-app-title" content="Галерия" />',
+            '<meta name="apple-mobile-web-app-title" content="Enev Gallery" />',
         ]
         index = re.sub(r'<link rel="apple-touch-icon"[^>]*>', '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />', index)
     # The built page has its own title and description: replace them

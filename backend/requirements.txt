@@ -10,10 +10,17 @@ psycopg[binary]==3.3.9
 psycopg-pool==3.3.3
 pillow==13.0.0
 python-multipart==0.0.34
+boto3==1.44.19  # Cloudflare R2 (S3-compatible) for the photo files
 
 # Their dependencies (pinned so every install is identical)
 annotated-doc==0.0.7
 annotated-types==0.8.0
+botocore==1.44.19
+jmespath==1.1.0
+python-dateutil==2.9.0.post0
+s3transfer==0.19.3
+six==1.17.0
+urllib3==2.8.0
 anyio==4.16.0
 argon2-cffi==25.1.0
 argon2-cffi-bindings==26.2.0
@@ -29,5 +36,5 @@ pydantic_core==2.50.5
 starlette==1.10.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
-tzdata==2026.6; sys_platform == "win32"
+tzdata==2026.6  # the Europe/Sofia time zone, also on slim Linux images
 colorama==0.4.6; sys_platform == "win32"

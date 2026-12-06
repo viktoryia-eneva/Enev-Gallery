@@ -1,0 +1,51 @@
+# Пускане наживо
+
+Списък по ред. Срещу всяка стъпка пише кой я прави. Пароли и ключове **никога** не се пишат в чата, в GitHub или тук; те се слагат само в `backend/local-secrets.txt` (на компютъра) или в Render (за сайта наживо).
+
+## 0. Решено (6 декември 2026)
+- **Адрес:** `https://gallery.enevgroup.com`. Това е поддомейн на сайта на агенцията, затова е безплатен. Домейнът се управлява в Netlify, където е enevgroup.com, и там се добавя един запис. Снимките също минават през този адрес, затова не трябва втори.
+- **Render:** безплатен план. Сайтът „заспива“ след 15 минути без посетители и се събужда за около минута. Леля ти го събужда сама, когато копира линка от админа, затова Фейсбук го намира буден. Ако посетителите започнат да чакат, Starter струва 7 $ на месец и сменя само един ред в `render.yaml`.
+- **Приложение на телефона:** админът (`/admin`) се слага на началния екран като приложение, с иконка „Галерия“. На Android това става от менюто на Chrome с „Инсталиране на приложението“ или „Добавяне към началния екран“. На iPhone става от Safari: „Сподели“ и после „Добави към началния екран“. Публичната карта не предлага инсталиране, защото е за клиентите.
+
+## 1. Cloudflare R2 – хранилище за снимките (ти)
+1. Регистрация в https://dash.cloudflare.com. Безплатно е до 10 GB, което стига за около 20 000 снимки.
+2. R2 → **Create bucket** с име `enev-gallery`, местоположение Europe. Кофата остава **частна**, защото снимките минават през сайта.
+3. R2 → **Manage API tokens** → Create token. Право: **Object Read & Write**, само за `enev-gallery`. Пазиш трите стойности: Account ID, Access Key ID и Secret Access Key.
+
+## 2. Ключ за сателита – Esri (ти)
+1. Безплатен акаунт „ArcGIS Location Platform“ на https://location.arcgis.com.
+2. Създаваш **API key** с право само за **Basemaps**. В Referrers слагаш `https://gallery.enevgroup.com/*`, за да не може ключът да се ползва от друг сайт.
+3. Адресът за Render е `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=` + ключът.
+
+## 3. Истинската база (аз, след твое „да“)
+1. Ти слагаш в `backend/local-secrets.txt` адреса на истинския проект като `GALLERY_ADMIN_DATABASE_URL` и нова дълга парола като `GALLERY_APP_DB_PASSWORD`.
+2. Аз пускам `setup_db.py --real --dry-run`. Пробата прави всичко, проверява го и после го отменя. Показвам ти резултата.
+3. Ако е наред, пускам `setup_db.py --real`. Добавя се само частта `gallery` и потребителят `gallery_app`. Данните в Management System не се променят и не се четат.
+4. Адресът за Render (`GALLERY_DATABASE_URL`) е същият, но с потребител `gallery_app` и неговата парола.
+
+## 4. Входът на леля ти (тя и ти)
+1. Тя си избира парола от поне 12 знака.
+2. Командата `cd backend; .venv\Scripts\python make_password_hash.py` превръща паролата в хеш. В Render се слагат само хешът (`GALLERY_PASSWORD_HASH`) и нейният имейл (`GALLERY_ADMIN_EMAIL`).
+
+## 5. Render и адресът (ти, аз казвам какво къде)
+1. На https://dashboard.render.com избираш **New → Blueprint** и репото `Enev-Gallery`. Render чете `render.yaml` и пита за всяка стойност:
+
+   | Настройка | Стойност |
+   | --- | --- |
+   | `GALLERY_PUBLIC_URL`, `GALLERY_FRONTEND_URL` | `https://gallery.enevgroup.com` |
+   | `GALLERY_DATABASE_URL` | от стъпка 3 |
+   | `GALLERY_ADMIN_EMAIL`, `GALLERY_PASSWORD_HASH` | от стъпка 4 |
+   | `GALLERY_R2_ACCOUNT_ID`, `GALLERY_R2_ACCESS_KEY_ID`, `GALLERY_R2_SECRET_ACCESS_KEY` | от стъпка 1 |
+   | `VITE_SATELLITE_TILES` | от стъпка 2 |
+
+   `GALLERY_SECRET_KEY` Render го прави сам. Ако липсва нещо, сайтът отказва да тръгне и пише какво липсва, така че няма как да тръгне полуработещ.
+2. В Render отваряш Settings → **Custom Domains** → `gallery.enevgroup.com`. Render показва адрес от вида `enev-gallery.onrender.com`.
+3. В Netlify отваряш Domains → `enevgroup.com` → DNS records → **Add new record**. Записът е от тип `CNAME`, с име `gallery` и стойност адреса от Render.
+4. Обратно в Render натискаш **Verify**. Render сам слага https, което отнема до около час.
+
+## 6. Проверка наживо (заедно)
+- Картата и албумите се отварят на компютър и на телефон, а сателитът се вижда при отваряне на град.
+- Леля ти слага админа на телефона си като приложение, влиза, качва снимки от една истинска екскурзия и публикува.
+- Линкът минава през https://developers.facebook.com/tools/debug/ и показва корица, име и дати.
+- „Копирай линк“ работи на телефона. Това се проверява чак наживо, защото изисква https.
+- Изтеглянето на една снимка и на ZIP работи.

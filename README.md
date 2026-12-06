@@ -26,4 +26,5 @@ Approved sketches are in [`docs/design/kartinki/ekrani`](docs/design/kartinki/ek
 - [x] Admin screens (phone first, BG / EN)
 - [x] Public gallery: map, satellite arrival, album, full-screen photo, single and ZIP downloads, sharing
 - [x] Facebook previews, BG / EN, phone check
-- [ ] Deployment and domain
+- [x] Go-live preparation: Cloudflare R2 storage, Docker image, Render blueprint, start-up checks (see `docs/PUSKANE.md`)
+- [ ] Accounts, real database, domain and the live check

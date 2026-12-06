@@ -6,7 +6,7 @@ Two kinds of callers:
 
 Trips are read from the Management System table (SRC) – only their name and
 dates – and never changed. Everything the gallery writes goes to APP tables.
-Photo files go to `storage` (a folder for now, Cloudflare R2 when live).
+Photo files go to `storage` (a folder while building, Cloudflare R2 when live).
 """
 import uuid
 import zipfile
@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -32,7 +32,8 @@ FRONTEND_URL = setting("GALLERY_FRONTEND_URL", "http://localhost:5173").rstrip("
 FIRST_DAY = trips.parse_day(setting("GALLERY_FIRST_DAY", "2026-01-01"))
 
 storage = default_storage()
-storage.root.mkdir(parents=True, exist_ok=True)
+if storage.local:
+    storage.root.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
@@ -74,7 +75,19 @@ async def safety_headers(request, call_next):
     return response
 
 
-app.mount("/media", StaticFiles(directory=storage.root), name="media")
+if storage.local:
+    app.mount("/media", StaticFiles(directory=storage.root), name="media")
+else:
+    @app.get("/media/{key:path}")
+    def media_file(key: str):
+        """A photo from the R2 bucket, at the site's own address."""
+        try:
+            source = storage.open(key)
+        except ValueError:
+            source = None
+        if source is None:
+            raise HTTPException(status_code=404, detail="File not found")
+        return StreamingResponse(_read_chunks(source), media_type="image/jpeg")
 
 
 # ---------------------------------------------------------------------------
@@ -542,7 +555,19 @@ def download_photo(photo_id: uuid.UUID):
     if row is None:
         raise HTTPException(status_code=404, detail="Photo not found")
     name = f"enev-{row['slug']}-{row['place_in_album'] + 1:03}.jpg"
-    return FileResponse(storage.file(row["file_key"]), media_type="image/jpeg", filename=name)
+    source = storage.open(row["file_key"])
+    if source is None:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    return StreamingResponse(
+        _read_chunks(source), media_type="image/jpeg",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+def _read_chunks(source):
+    with source:
+        while chunk := source.read(256 * 1024):
+            yield chunk
 
 
 class _Chunks:
@@ -589,10 +614,10 @@ def download_album(slug: str):
         # Photos are JPEG already; packing them again would only cost time
         with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_STORED) as archive:
             for number, key in enumerate(keys, start=1):
-                path = storage.file(key)
-                if not path.exists():
+                source = storage.open(key)
+                if source is None:
                     continue
-                with path.open("rb") as source, archive.open(f"enev-{slug}-{number:03}.jpg", "w") as target:
+                with source, archive.open(f"enev-{slug}-{number:03}.jpg", "w") as target:
                     while chunk := source.read(256 * 1024):
                         target.write(chunk)
                         yield out.take()
@@ -621,8 +646,10 @@ def share_picture(slug: str):
     if row is None:
         raise HTTPException(status_code=404, detail="Album not found")
     key = f"og/{slug}-{str(row['id'])[:8]}.jpg"
-    path = storage.file(key)
-    if not path.exists():
-        storage.put(key, photo_files.share_image(storage.file(row["file_key"]).read_bytes()))
-    return FileResponse(path, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=86400"})
+    if storage.exists(key):
+        picture = storage.read(key)
+    else:
+        picture = photo_files.share_image(storage.read(row["file_key"]))
+        storage.put(key, picture)
+    return Response(picture, media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=86400"})

@@ -91,3 +91,26 @@ def test_the_api_lives_under_api(site):
 def test_dates_read_naturally_in_bulgarian(site, first, last, text):
     import server
     assert server.bg_dates(first, last) == text
+
+
+def test_the_live_site_refuses_to_start_half_set_up(site, monkeypatch):
+    import server
+    monkeypatch.delenv("GALLERY_LIVE", raising=False)
+    server.check_live()  # building and the demo: no checks
+    monkeypatch.setenv("GALLERY_LIVE", "1")
+    for name in server.LIVE_SETTINGS:
+        monkeypatch.setenv(name, "x")
+    # Photos still in a local folder: refused
+    with pytest.raises(RuntimeError, match="local folder"):
+        server.check_live()
+    monkeypatch.delenv("GALLERY_PASSWORD_HASH")
+    with pytest.raises(RuntimeError, match="GALLERY_PASSWORD_HASH"):
+        server.check_live()
+
+
+def test_only_the_admin_can_be_installed_as_a_phone_app(site):
+    (DIST / "admin.webmanifest").write_text('{"id": "/admin"}', encoding="utf-8")
+    assert 'rel="manifest"' in site.get("/admin").text
+    assert 'rel="manifest"' not in site.get("/").text
+    manifest = site.get("/admin.webmanifest")
+    assert manifest.headers["content-type"].startswith("application/manifest+json")

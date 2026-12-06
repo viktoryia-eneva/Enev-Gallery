@@ -33,6 +33,28 @@ BRAND = "Спомени от пътя"
 COMPANY = "Enev Group Holiday"
 HOME_TEXT = "Снимки от екскурзиите на Enev Group Holiday. Намери своята на картата и изтегли снимките."
 
+LIVE_SETTINGS = ("GALLERY_PUBLIC_URL", "GALLERY_DATABASE_URL", "GALLERY_ADMIN_EMAIL",
+                 "GALLERY_PASSWORD_HASH", "GALLERY_SECRET_KEY", "GALLERY_R2_BUCKET")
+
+
+def check_live() -> None:
+    """On the live site (GALLERY_LIVE=1) a missing setting stops the start,
+    instead of a half-working site: photos in a local folder would vanish on
+    the next deploy, and a localhost address would break every shared link."""
+    if setting("GALLERY_LIVE") != "1":
+        return
+    missing = [name for name in LIVE_SETTINGS if not setting(name)]
+    if missing:
+        raise RuntimeError(f"Live site, but these settings are missing: {', '.join(missing)}")
+    if not PUBLIC_URL.startswith("https://"):
+        raise RuntimeError("Live site, but GALLERY_PUBLIC_URL is not an https address")
+    if api.storage.local:
+        raise RuntimeError("Live site, but photos would go to a local folder (set the R2 settings)")
+    if not (DIST / "index.html").is_file():
+        raise RuntimeError(f"Live site, but the built web app is missing: {DIST}")
+
+
+check_live()
 site = FastAPI(title="ENEV Gallery site", docs_url=None, redoc_url=None, openapi_url=None)
 site.mount("/api", api.app)
 
@@ -75,7 +97,7 @@ def album_meta(slug: str) -> dict | None:
     }
 
 
-def page(meta: dict, status: int = 200, robots: str | None = None) -> HTMLResponse:
+def page(meta: dict, status: int = 200, robots: str | None = None, app: bool = False) -> HTMLResponse:
     index = (DIST / "index.html").read_text(encoding="utf-8")
     e = lambda text: html.escape(text, quote=True)  # noqa: E731
     tags = [
@@ -95,6 +117,15 @@ def page(meta: dict, status: int = 200, robots: str | None = None) -> HTMLRespon
     ]
     if robots:
         tags.append(f'<meta name="robots" content="{robots}" />')
+    if app:
+        # The admin can be put on the phone's home screen as an app. Only
+        # admin pages link the manifest, so visitors are never offered it.
+        tags += [
+            '<link rel="manifest" href="/admin.webmanifest" />',
+            '<meta name="apple-mobile-web-app-capable" content="yes" />',
+            '<meta name="apple-mobile-web-app-title" content="Галерия" />',
+        ]
+        index = re.sub(r'<link rel="apple-touch-icon"[^>]*>', '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />', index)
     # The built page has its own title and description: replace them
     index = re.sub(r"<title>.*?</title>", f"<title>{e(meta['title'])}</title>", index, flags=re.S)
     index = re.sub(r'\s*<meta name="description"[^>]*>', "", index)
@@ -117,14 +148,15 @@ def web(path: str):
         file = DIST / path
         if file.is_file():
             immutable = path.startswith("assets/")
-            return FileResponse(file, headers={
+            kind = "application/manifest+json" if file.suffix == ".webmanifest" else None
+            return FileResponse(file, media_type=kind, headers={
                 "Cache-Control": "public, max-age=31536000, immutable" if immutable else "public, max-age=3600",
             })
 
     if path in ("", "/"):
         return page(HOME)
     if path == "admin" or path.startswith("admin/"):
-        return page({**HOME, "title": f"Админ · {BRAND}"}, robots="noindex, nofollow")
+        return page({**HOME, "title": f"Админ · {BRAND}"}, robots="noindex, nofollow", app=True)
     slug = path.strip("/")
     meta = album_meta(slug) if SLUG.match(slug) else None
     if meta is None:

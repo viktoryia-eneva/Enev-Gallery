@@ -14,7 +14,7 @@ Read this file at the start of every session. It is the project map and the rule
 - One link per trip: album on top, map of all trips below. A general link opens the map.
 - Languages: Bulgarian and English.
 - "Виж следващите ни екскурзии" goes to https://enevgroup.com **and** to the agency's Facebook page.
-- Name: „Спомени от пътя“. Domain: not decided yet. Trips with several cities: not decided yet.
+- Name: „Спомени от пътя“. Address: https://gallery.enevgroup.com (DNS in Netlify). Render free plan. The admin is installable on the phone (manifest on `/admin` pages only). Trips with several cities: not decided yet.
 
 ## Look (approved, see `docs/design/kartinki/ekrani`)
 - Colours from the logo: deep teal `#0e4f5c` / `#08343d`, gold `#e4a366`, cream `#fff5e8`, paper `#f3eadb`, water `#2f6878`.
@@ -31,12 +31,14 @@ Read this file at the start of every session. It is the project map and the rule
 | --- | --- |
 | `backend/main.py` | API: `/auth/login`, admin routes (Bearer), public routes |
 | `backend/schema.py` | Gallery tables (`places`, `albums`, `photos`), role grants, row-level security; `READ_COLUMNS` is the only Management data the app may read |
-| `backend/setup_db.py` | Sets up the TEST database (refuses the real one for now) |
+| `backend/setup_db.py` | Sets up the TEST database; the real one only with `--real` (always `--dry-run` first, and only after the owner says yes) |
 | `backend/trips.py` | Trip dates ("is it over?") and readable links (`krayova-2026-11-14`) |
 | `backend/server.py` | The live site: built web app + API under `/api` on one address; writes the Facebook/Viber tags (title, dates, 1200x630 picture) into each album page |
 | `backend/photos.py` | Upload processing: upright, max 2560 px, logo burned in bottom-right, 800 px thumb, all metadata (GPS) dropped |
 | `backend/places.py` | Finds a destination on the map once (OpenStreetMap Nominatim, 1 request/s, only the destination text is sent) |
-| `backend/storage.py` | Photo files: a local folder (`backend/media`, served at `/media`) until Cloudflare R2 replaces it |
+| `backend/storage.py` | Photo files: a local folder (`backend/media`, served at `/media`) while building; a private Cloudflare R2 bucket (`GALLERY_R2_*`) live, still served at `/api/media` |
+| `Dockerfile`, `render.yaml` | The live site as one Docker service on Render; secrets only in the Render dashboard |
+| `docs/PUSKANE.md` | Go-live checklist in order (accounts, real database, Render, domain, checks) |
 | `backend/assets/logo.png` | The round logo burned into photos; made by `tools/make_logo.py` from `docs/design/logo.webp` |
 | `backend/auth.py` | Admin login (email + Argon2 hash), tokens, lockout after wrong tries |
 | `backend/config.py` | Reads settings from the environment or `backend/local-secrets.txt` |
@@ -57,7 +59,7 @@ Read this file at the start of every session. It is the project map and the rule
 - Demo: `cd backend; .venv\Scripts\python demo_db.py` (once, or to reset), `.venv\Scripts\python run_demo.py`, then `cd frontend; npm run dev` and open http://localhost:5175/admin
 - Frontend build: `cd frontend; npm run build` (settings: `VITE_API_URL` (default `/api`), `VITE_PUBLIC_URL`, `VITE_SATELLITE_TILES`)
 - Whole site as it runs live, on demo data: build the frontend, then `cd backend; .venv\Scripts\python run_demo.py --site` and open http://localhost:8000
-- Live start command: `uvicorn server:site` (settings: `GALLERY_PUBLIC_URL`, `GALLERY_DIST_DIR`)
+- Live start command: `uvicorn server:site` (settings: `GALLERY_PUBLIC_URL`, `GALLERY_DIST_DIR`; with `GALLERY_LIVE=1` it refuses to start without https, R2 and the login settings)
 - Admin password hash: `cd backend; .venv\Scripts\python make_password_hash.py`
 - API settings: `GALLERY_DATABASE_URL` (as `gallery_app`), `GALLERY_ADMIN_EMAIL`, `GALLERY_PASSWORD_HASH`, `GALLERY_SECRET_KEY` (32+ chars), `GALLERY_FRONTEND_URL`; optional `GALLERY_FIRST_DAY` (2026-01-01), `GALLERY_MEDIA_DIR` (backend/media), `GALLERY_ENABLE_DOCS=1` (never on Render).
 

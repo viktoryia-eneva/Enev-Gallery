@@ -1,17 +1,22 @@
 """Set up a database for the gallery: schema, tables, role, grants.
 
 Usage:
-    python setup_db.py [--dry-run]
+    python setup_db.py [--dry-run]           the TEST project
+    python setup_db.py --real [--dry-run]    the REAL project (go-live only)
 
 Needs (environment or local-secrets.txt):
-    GALLERY_ADMIN_DATABASE_URL  the postgres address of the TEST project
+    GALLERY_ADMIN_DATABASE_URL  the postgres address of the project
     GALLERY_APP_DB_PASSWORD     password for gallery_app (24+ characters)
 Optional: GALLERY_APP_SCHEMA (gallery), GALLERY_SOURCE_SCHEMA (public).
 
-The REAL project is refused on purpose; it gets its own step when the app
-is ready to go live. This never changes or reads Management System data; it
-only adds the gallery schema, the role and its grants. It prints names and
-yes/no checks only - no client data, no passwords.
+The REAL project is refused unless --real is given, and --real is refused
+for any other project, so neither can happen by mistake. Always run with
+--dry-run first: it does everything, checks it, and then undoes it.
+
+This never changes or reads Management System data; it only adds the
+gallery schema, the role and its grants (plus a read policy on trips if
+row-level security is on there). It prints names and yes/no checks only -
+no client data, no passwords.
 """
 import sys
 
@@ -73,6 +78,7 @@ def verify(connection, app: str, src: str) -> bool:
 
 def main():
     dry_run = "--dry-run" in sys.argv
+    real = "--real" in sys.argv
     app = setting("GALLERY_APP_SCHEMA", "gallery")
     src = setting("GALLERY_SOURCE_SCHEMA", "public")
     url = setting("GALLERY_ADMIN_DATABASE_URL")
@@ -80,12 +86,14 @@ def main():
 
     if not url:
         sys.exit("GALLERY_ADMIN_DATABASE_URL is not set.")
-    if REAL_REF in url:
-        sys.exit("Stopped: this is the real project. Only the TEST project for now.")
+    if REAL_REF in url and not real:
+        sys.exit("Stopped: this is the REAL project. Add --real if that is what you mean.")
+    if real and REAL_REF not in url:
+        sys.exit("Stopped: --real was given, but this is not the real project.")
     if len(password) < 24:
         sys.exit("GALLERY_APP_DB_PASSWORD is missing or shorter than 24 characters.")
 
-    print(f"Database: TEST project{' (dry run)' if dry_run else ''}\n")
+    print(f"Database: {'REAL' if real else 'TEST'} project{' (dry run)' if dry_run else ''}\n")
 
     with psycopg.connect(url) as connection:
         for table in schema.READ_COLUMNS:

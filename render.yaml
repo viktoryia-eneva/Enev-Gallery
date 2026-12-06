@@ -1,0 +1,47 @@
+# Render Blueprint: the whole site (web app + API) as one service, built from
+# the Dockerfile. Secrets are entered in the Render dashboard (sync: false),
+# never written here. See docs/PUSKANE.md for where each value comes from.
+services:
+  - type: web
+    name: enev-gallery
+    runtime: docker
+    # Free: the site falls asleep after 15 minutes without visitors and wakes
+    # in about a minute. The admin wakes it before posting (she copies the
+    # link from it), so Facebook finds it awake. Starter ($7/month) never sleeps.
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      # Refuse to start without everything below (and without R2)
+      - key: GALLERY_LIVE
+        value: "1"
+      # The site's own address: https://gallery.enevgroup.com
+      - key: GALLERY_PUBLIC_URL
+        sync: false
+      - key: GALLERY_FRONTEND_URL
+        sync: false
+      # postgres URL of the REAL project, user gallery_app (never postgres)
+      - key: GALLERY_DATABASE_URL
+        sync: false
+      # The admin's email, and the hash from: python make_password_hash.py
+      - key: GALLERY_ADMIN_EMAIL
+        sync: false
+      - key: GALLERY_PASSWORD_HASH
+        sync: false
+      - key: GALLERY_SECRET_KEY
+        generateValue: true
+      # Cloudflare R2: the bucket for the photo files
+      - key: GALLERY_R2_ACCOUNT_ID
+        sync: false
+      - key: GALLERY_R2_ACCESS_KEY_ID
+        sync: false
+      - key: GALLERY_R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: GALLERY_R2_BUCKET
+        value: enev-gallery
+      # Esri satellite with the free ArcGIS developer key, e.g.
+      # https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=...
+      - key: VITE_SATELLITE_TILES
+        sync: false

@@ -11,11 +11,13 @@
 1. Регистрация в https://dash.cloudflare.com. Безплатно е до 10 GB, което стига за около 20 000 снимки.
 2. R2 → **Create bucket** с име `enev-gallery`, местоположение Europe. Кофата остава **частна**, защото снимките минават през сайта.
 3. R2 → **Manage API tokens** → Create token. Право: **Object Read & Write**, само за `enev-gallery`. Пазиш трите стойности: Account ID, Access Key ID и Secret Access Key.
+4. Слагаш ги в `backend/local-secrets.txt` като `GALLERY_R2_ACCOUNT_ID` (32 знака), `GALLERY_R2_ACCESS_KEY_ID` (32 знака) и `GALLERY_R2_SECRET_ACCESS_KEY` (64 знака) и пускаш `cd backend; .venv\Scripts\python check_r2.py`. Ред за кофата не се слага там, иначе демото качва в истинската кофа. ✅ Направено на 7 декември 2026.
 
 ## 2. Ключ за сателита – Esri (ти)
 1. Безплатен акаунт „ArcGIS Location Platform“ на https://location.arcgis.com.
 2. Създаваш **API key** с право само за **Basemaps**. В Referrers слагаш `https://gallery.enevgroup.com/*`, за да не може ключът да се ползва от друг сайт.
 3. Адресът за Render е `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=` + ключът.
+4. Ключът е в `backend/local-secrets.txt` като `GALLERY_ESRI_KEY`. ✅ Направено на 7 декември 2026, с ключ `enev-gallery-satellite`, който е само за базови карти и за адресите на сайта и localhost. **Изтича след една година (около 6 декември 2027).** Преди това в ArcGIS се генерира нов ключ и се сменя в Render; иначе сателитът спира, а останалото работи.
 
 ## 3. Истинската база (аз, след твое „да“)
 1. Ти слагаш в `backend/local-secrets.txt` адреса на истинския проект като `GALLERY_ADMIN_DATABASE_URL` и нова дълга парола като `GALLERY_APP_DB_PASSWORD`.

@@ -25,6 +25,8 @@
 3. Ако е наред, пускам `setup_db.py --real`. Добавя се само частта `gallery` и потребителят `gallery_app`. Данните в Management System не се променят и не се четат.
 4. Адресът за Render (`GALLERY_DATABASE_URL`) е същият, но с потребител `gallery_app` и неговата парола.
 
+✅ Направено на 7 декември 2026. Проверено е, че `gallery_app` влиза в базата, чете екскурзиите и няма достъп до пътниците. Главният адрес (`postgres`) беше нужен само за тази стъпка, затова след нея се трие от `local-secrets.txt`.
+
 ## 4. Входът на леля ти (тя и ти)
 1. Тя си избира парола от поне 12 знака.
 2. Командата `cd backend; .venv\Scripts\python make_password_hash.py` превръща паролата в хеш. В Render се слагат само хешът (`GALLERY_PASSWORD_HASH`) и нейният имейл (`GALLERY_ADMIN_EMAIL`).
@@ -44,6 +46,8 @@
 2. В Render отваряш Settings → **Custom Domains** → `gallery.enevgroup.com`. Render показва адрес от вида `enev-gallery.onrender.com`.
 3. В Netlify отваряш Domains → `enevgroup.com` → DNS records → **Add new record**. Записът е от тип `CNAME`, с име `gallery` и стойност адреса от Render.
 4. Обратно в Render натискаш **Verify**. Render сам слага https, което отнема до около час.
+
+✅ Стъпки 4 и 5 са направени на 7 декември 2026. Входът е с `enevgroupltd@gmail.com`. Сайтът работи на https://gallery.enevgroup.com (и на https://enev-gallery.onrender.com). Проверено е, че базата отговаря, админът е заключен без вход, документацията на API е скрита и сателитният ключ е в сайта. Render не пуска нова версия сам (`autoDeploy: false`): след промяна в кода се натиска **Manual Deploy** в Render.
 
 ## 6. Проверка наживо (заедно)
 - Картата и албумите се отварят на компютър и на телефон, а сателитът се вижда при отваряне на град.

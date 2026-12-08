@@ -87,6 +87,9 @@ def test_r2_keys_are_checked_too(key):
 
 
 def test_r2_is_chosen_only_with_all_its_settings(monkeypatch, tmp_path):
+    # Only the environment counts here, not the real keys in local-secrets.txt
+    import config
+    monkeypatch.setattr(config, "SECRETS_FILE", tmp_path / "no-secrets.txt")
     monkeypatch.setenv("GALLERY_MEDIA_DIR", str(tmp_path))
     monkeypatch.delenv("GALLERY_R2_BUCKET", raising=False)
     assert default_storage().local

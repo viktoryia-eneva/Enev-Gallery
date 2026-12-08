@@ -101,7 +101,7 @@ export function errorText(error, t) {
 // ---- public ------------------------------------------------------------------
 
 export const SITE_URL = 'https://enevgroup.com'
-export const FACEBOOK_URL = 'https://www.facebook.com/61552152119294/'
+export const FACEBOOK_URL = 'https://www.facebook.com/people/Enev-Group-Holiday/61578343551577/'
 
 export const gallery = {
   albums: () => request('/public/albums', { auth: false }),

@@ -80,13 +80,16 @@ export default function AlbumPage({ slug }) {
             <p className="eyebrow">{countryName(album.place)} · {tripDates(album.departure_date, album.return_date)}</p>
             <h1>{tripName(album)}</h1>
             <p className="hero-sub">
-              {album.subtitle?.bg && `${album.subtitle.bg} · `}{t('photos', { n: album.photos.length })}
-              {album.videos.length > 0 && ` · ${t('videos', { n: album.videos.length })}`}
+              {[album.subtitle?.bg,
+                album.photos.length > 0 && t('photos', { n: album.photos.length }),
+                album.videos.length > 0 && t('videos', { n: album.videos.length })].filter(Boolean).join(' · ')}
             </p>
             <p className="hero-note hand">{t('findYourself')}</p>
           </div>
           <div className="hero-actions">
-            <a className="btn gold" href={gallery.zipUrl(slug)} download>⬇ {t('downloadAll')}</a>
+            {album.photos.length > 0 && (
+              <a className="btn gold" href={gallery.zipUrl(slug)} download>⬇ {t('downloadAll')}</a>
+            )}
             <button type="button" className="btn fb" onClick={() => shareAlbum(album)}>f {t('share')}</button>
           </div>
         </div>
@@ -116,7 +119,7 @@ export default function AlbumPage({ slug }) {
         </section>
       )}
 
-      <section className="wall" aria-labelledby="wall-title">
+      {album.photos.length > 0 && <section className="wall" aria-labelledby="wall-title">
         <div className="wall-head">
           <h2 id="wall-title">{t('allPhotos')}</h2>
           <p>{t('tapPhoto')}</p>
@@ -137,7 +140,7 @@ export default function AlbumPage({ slug }) {
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
 
       <section className="more" aria-labelledby="more-title">
         <h2 id="more-title">{t('moreMemories')}</h2>

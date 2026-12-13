@@ -148,11 +148,11 @@ export default function GalleryMap({ albums, embedded = false, arriveSlug, onOpe
           img: album.cover ? media(album.cover.thumb_url) : '',
           caption: stack ? `${placeName(lead.place)} +${members.length - 1}` : placeName(lead.place),
           // "12 ▶" when there is a video too
-          count: videos ? `${photos} ▶` : photos,
+          count: videos ? (photos ? `${photos} ▶` : '▶') : photos,
           stack,
           label: stack
             ? `${members.map((g) => placeName(g.place)).join(', ')} · ${t('zoomCloser')}`
-            : [placeName(lead.place), t('photos', { n: photos }), videos && t('videos', { n: videos })]
+            : [placeName(lead.place), photos && t('photos', { n: photos }), videos && t('videos', { n: videos })]
               .filter(Boolean).join(' · '),
         })
         button.addEventListener('click', () => {
@@ -201,7 +201,9 @@ export default function GalleryMap({ albums, embedded = false, arriveSlug, onOpe
     floating.current = []
     let photos = []
     try {
-      photos = (await gallery.album(album.slug)).photos.slice(0, 6)
+      const data = await gallery.album(album.slug)
+      // A trip with only a video floats the video's still
+      photos = (data.photos.length ? data.photos : data.videos.map((v) => ({ thumb_url: v.poster_url }))).slice(0, 6)
     } catch {
       return
     }
@@ -289,8 +291,8 @@ export default function GalleryMap({ albums, embedded = false, arriveSlug, onOpe
             <h2>{placeName(arrival.group.place)}</h2>
             <p className="arrival-sub">
               {album.destination !== placeName(arrival.group.place) && `${album.destination} · `}
-              {t('photos', { n: album.photo_count })}
-              {album.video_count > 0 && ` · ${t('videos', { n: album.video_count })}`}
+              {[album.photo_count > 0 && t('photos', { n: album.photo_count }),
+                album.video_count > 0 && t('videos', { n: album.video_count })].filter(Boolean).join(' · ')}
             </p>
             {arrival.group.albums.length > 1 && (
               <div className="arrival-trips">
@@ -303,8 +305,12 @@ export default function GalleryMap({ albums, embedded = false, arriveSlug, onOpe
               </div>
             )}
             <div className="arrival-actions">
-              <button type="button" className="btn gold" onClick={() => onOpenAlbum(album.slug)}>{t('viewPhotos')}</button>
-              <a className="btn line" href={gallery.zipUrl(album.slug)} download>⬇ {t('downloadAll')}</a>
+              <button type="button" className="btn gold" onClick={() => onOpenAlbum(album.slug)}>
+                {album.photo_count > 0 ? t('viewPhotos') : t('watchVideoButton')}
+              </button>
+              {album.photo_count > 0 && (
+                <a className="btn line" href={gallery.zipUrl(album.slug)} download>⬇ {t('downloadAll')}</a>
+              )}
               <button type="button" className="btn fb" aria-label={t('share')} onClick={() => shareAlbum(album)}>f</button>
             </div>
           </section>

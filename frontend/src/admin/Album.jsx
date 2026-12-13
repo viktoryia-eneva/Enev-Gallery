@@ -93,7 +93,7 @@ function Manage({ album, setAlbum, reload, onPublished }) {
   }
 
   async function publish() {
-    if (!album.photos.length) return setMessage({ tone: 'error', text: t('needPhotos') })
+    if (!album.photos.length && !album.videos.length) return setMessage({ tone: 'error', text: t('needPhotos') })
     if (!album.place) return setMessage({ tone: 'error', text: t('needPlace') })
     setPublishing(true)
     try {
@@ -216,7 +216,9 @@ function Published({ album, onManage, onHidden }) {
   const [copy, setCopy] = useState(null)
   const [hiding, setHiding] = useState(false)
   const link = albumLink(album.slug)
-  const cover = album.photos.find((photo) => photo.id === album.cover_photo_id) || album.photos[0]
+  const coverPhoto = album.photos.find((photo) => photo.id === album.cover_photo_id) || album.photos[0]
+  // A trip with only a video shows the video's still
+  const cover = coverPhoto || (album.videos[0] && { thumb_url: album.videos[0].poster_url })
 
   async function copyLink() {
     try {

@@ -22,7 +22,9 @@ from config import setting
 
 MAX_UPLOAD_BYTES = 300 * 1024 * 1024  # a 30 s phone clip is 30-50 MB
 MAX_SECONDS = 180
-POSTER_SIDE = 800
+# Large enough to be the album's cover and its Facebook picture when the
+# trip has only a video
+POSTER_SIDE = 1600
 # What browsers on phones and computers all play inside an MP4
 PLAYABLE = {"h264", "hevc", "av1", "vp9"}
 

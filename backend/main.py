@@ -282,10 +282,10 @@ def album_or_404(connection, trip_id: int) -> dict:
 # ---------------------------------------------------------------------------
 
 def album_state(row: dict) -> str:
-    """'empty' (no photos yet), 'draft' or 'published'."""
+    """'empty' (no photos or videos yet), 'draft' or 'published'."""
     if row["status"] == "published":
         return "published"
-    return "draft" if row["photo_count"] else "empty"
+    return "draft" if row["photo_count"] or row["video_count"] else "empty"
 
 
 @app.get("/admin/trips", dependencies=[Depends(require_admin)])
@@ -296,8 +296,11 @@ def admin_trips():
         rows = connection.execute(
             f"""
             SELECT t.id, t.destination, t.departure_date, t.return_date,
-                   a.slug, coalesce(a.status, 'draft') AS status, c.thumb_key AS cover_thumb_key,
-                   (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = t.id) AS photo_count
+                   a.slug, coalesce(a.status, 'draft') AS status,
+                   coalesce(c.thumb_key, (SELECT v.poster_key FROM {APP}.videos v WHERE v.trip_id = t.id
+                                          ORDER BY v.position, v.created_at LIMIT 1)) AS cover_thumb_key,
+                   (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = t.id) AS photo_count,
+                   (SELECT count(*) FROM {APP}.videos v WHERE v.trip_id = t.id) AS video_count
             FROM {SRC}.trips t
             LEFT JOIN {APP}.albums a ON a.trip_id = t.id
             LEFT JOIN {APP}.photos c ON c.id = a.cover_photo_id
@@ -554,10 +557,12 @@ def publish(trip_id: int):
         album = album_or_404(connection, trip_id)
         if album["place_id"] is None:
             raise HTTPException(status_code=409, detail="The album needs a place on the map")
+        # A photo or a video is enough (a trip may have only its video)
         if not connection.execute(
-            f"SELECT 1 FROM {APP}.photos WHERE trip_id = %s", (trip_id,)
+            f"SELECT 1 FROM {APP}.photos WHERE trip_id = %(t)s "
+            f"UNION ALL SELECT 1 FROM {APP}.videos WHERE trip_id = %(t)s LIMIT 1", {"t": trip_id}
         ).fetchone():
-            raise HTTPException(status_code=409, detail="The album has no photos")
+            raise HTTPException(status_code=409, detail="The album has no photos or videos")
         connection.execute(
             f"""
             UPDATE {APP}.albums SET status = 'published',
@@ -588,6 +593,8 @@ PUBLIC_ALBUM = f"""
            a.subtitle_bg, a.subtitle_en, a.published_at,
            pl.name_bg, pl.name_en, pl.country_bg, pl.country_en, pl.lat, pl.lng,
            c.thumb_key AS cover_thumb_key, c.file_key AS cover_file_key,
+           (SELECT v.poster_key FROM {APP}.videos v WHERE v.trip_id = a.trip_id
+             ORDER BY v.position, v.created_at LIMIT 1) AS first_poster_key,
            (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = a.trip_id) AS photo_count,
            (SELECT count(*) FROM {APP}.videos v WHERE v.trip_id = a.trip_id) AS video_count
     FROM {APP}.albums a
@@ -598,6 +605,16 @@ PUBLIC_ALBUM = f"""
 """
 
 
+def album_cover(row: dict) -> dict | None:
+    """The chosen photo, or the first video's still when there are no photos."""
+    if row["cover_file_key"] is not None:
+        return {"thumb_url": storage.url(row["cover_thumb_key"]), "url": storage.url(row["cover_file_key"])}
+    if row["first_poster_key"] is not None:
+        poster = storage.url(row["first_poster_key"])
+        return {"thumb_url": poster, "url": poster}
+    return None
+
+
 def public_album(row: dict) -> dict:
     return {
         "slug": row["slug"],
@@ -606,10 +623,7 @@ def public_album(row: dict) -> dict:
         "return_date": trips.parse_day(row["return_date"]),
         "subtitle": {"bg": row["subtitle_bg"], "en": row["subtitle_en"]},
         "place": place_json(row),
-        "cover": None if row["cover_file_key"] is None else {
-            "thumb_url": storage.url(row["cover_thumb_key"]),
-            "url": storage.url(row["cover_file_key"]),
-        },
+        "cover": album_cover(row),
         "photo_count": row["photo_count"],
         "video_count": row["video_count"],
     }
@@ -779,11 +793,22 @@ def download_album(slug: str):
 def share_picture(slug: str):
     """The picture Facebook and Viber show for the album's link."""
     with get_connection() as connection:
+        # The cover photo (or the first photo); with no photos, the first
+        # video's still
         row = connection.execute(
             f"""
-            SELECT c.id, c.file_key FROM {APP}.albums a
-            JOIN {APP}.photos c ON c.id = coalesce(a.cover_photo_id, (
-                SELECT id FROM {APP}.photos WHERE trip_id = a.trip_id ORDER BY position, created_at LIMIT 1))
+            SELECT pick.id, pick.file_key FROM {APP}.albums a
+            CROSS JOIN LATERAL (
+                (SELECT c.id, c.file_key, 0 AS rank, 0 AS position, c.created_at FROM {APP}.photos c
+                 WHERE c.id = a.cover_photo_id)
+                UNION ALL
+                (SELECT p.id, p.file_key, 1, p.position, p.created_at FROM {APP}.photos p
+                 WHERE p.trip_id = a.trip_id)
+                UNION ALL
+                (SELECT v.id, v.poster_key, 2, v.position, v.created_at FROM {APP}.videos v
+                 WHERE v.trip_id = a.trip_id)
+                ORDER BY rank, position, created_at LIMIT 1
+            ) AS pick
             WHERE a.slug = %s AND a.status = 'published'
             """,
             (slug,),

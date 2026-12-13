@@ -105,3 +105,27 @@ def test_a_draft_albums_video_cannot_be_downloaded(client, admin, clip):
     client.post("/admin/trips/1/album", headers=admin)
     video = send(client, admin, clip).json()
     assert client.get(f"/public/videos/{video['id']}/download").status_code == 404
+
+
+def test_a_trip_with_only_a_video_can_be_published(client, admin, clip):
+    client.post("/admin/trips/1/album", headers=admin)
+    assert client.post("/admin/trips/1/publish", headers=admin).status_code == 409  # nothing yet
+    video = send(client, admin, clip).json()
+    trip = next(t for t in client.get("/admin/trips", headers=admin).json() if t["trip_id"] == 1)
+    assert trip["state"] == "draft" and trip["cover_thumb_url"] == video["poster_url"]
+
+    assert client.post("/admin/trips/1/publish", headers=admin).status_code == 200
+    on_map = client.get("/public/albums").json()[0]
+    assert (on_map["photo_count"], on_map["video_count"]) == (0, 1)
+    assert on_map["cover"] == {"thumb_url": video["poster_url"], "url": video["poster_url"]}
+
+    picture = client.get("/public/albums/krayova-2026-11-14/og.jpg")
+    assert picture.status_code == 200 and picture.content[:2] == b"\xff\xd8"
+
+
+def test_a_photo_stays_the_cover_when_there_is_a_video_too(client, admin, clip):
+    client.post("/admin/trips/1/album", headers=admin)
+    send(client, admin, clip)
+    photo = upload(client, admin).json()
+    client.post("/admin/trips/1/publish", headers=admin)
+    assert client.get("/public/albums").json()[0]["cover"]["url"] == photo["url"]

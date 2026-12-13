@@ -78,12 +78,22 @@ def photos_word(n: int) -> str:
     return "1 снимка" if n == 1 else f"{n} снимки"
 
 
+def contents(photos: int, videos: int) -> str:
+    """"8 снимки и видео", "8 снимки", "Видео" """
+    if not videos:
+        return photos_word(photos)
+    if not photos:
+        return "Видео"
+    return f"{photos_word(photos)} и видео"
+
+
 def album_meta(slug: str) -> dict | None:
     with get_connection() as connection:
         row = connection.execute(
             f"""
             SELECT t.destination, t.departure_date, t.return_date,
-                   (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = a.trip_id) AS photo_count
+                   (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = a.trip_id) AS photo_count,
+                   (SELECT count(*) FROM {APP}.videos v WHERE v.trip_id = a.trip_id) AS video_count
             FROM {APP}.albums a JOIN {SRC}.trips t ON t.id = a.trip_id
             WHERE a.slug = %s AND a.status = 'published'
             """,
@@ -94,7 +104,7 @@ def album_meta(slug: str) -> dict | None:
     when = bg_dates(row["departure_date"], row["return_date"])
     return {
         "title": f"{row['destination']} · {BRAND}",
-        "description": f"{when} · {photos_word(row['photo_count'])} от екскурзията с {COMPANY}. Разгледай и изтегли своите.",
+        "description": f"{when} · {contents(row['photo_count'], row['video_count'])} от екскурзията с {COMPANY}. Разгледай и изтегли своите.",
         "image": f"{PUBLIC_URL}/api/public/albums/{slug}/og.jpg",
         "url": f"{PUBLIC_URL}/{slug}",
     }

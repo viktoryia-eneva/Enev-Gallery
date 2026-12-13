@@ -33,10 +33,11 @@ function groupByPlace(albums) {
   for (const album of albums) {
     if (!album.place) continue
     const key = `${album.place.lat.toFixed(3)},${album.place.lng.toFixed(3)}`
-    if (!groups.has(key)) groups.set(key, { key, place: album.place, albums: [], photos: 0 })
+    if (!groups.has(key)) groups.set(key, { key, place: album.place, albums: [], photos: 0, videos: 0 })
     const group = groups.get(key)
     group.albums.push(album)
     group.photos += album.photo_count
+    group.videos += album.video_count || 0
   }
   return [...groups.values()]
 }
@@ -142,14 +143,17 @@ export default function GalleryMap({ albums, embedded = false, arriveSlug, onOpe
         const album = lead.albums[0]
         const stack = members.length > 1
         const photos = members.reduce((n, g) => n + g.photos, 0)
+        const videos = members.reduce((n, g) => n + g.videos, 0)
         const { el, button } = polaroid({
           img: album.cover ? media(album.cover.thumb_url) : '',
           caption: stack ? `${placeName(lead.place)} +${members.length - 1}` : placeName(lead.place),
-          count: photos,
+          // "12 ▶" when there is a video too
+          count: videos ? `${photos} ▶` : photos,
           stack,
           label: stack
             ? `${members.map((g) => placeName(g.place)).join(', ')} · ${t('zoomCloser')}`
-            : `${placeName(lead.place)} · ${t('photos', { n: photos })}`,
+            : [placeName(lead.place), t('photos', { n: photos }), videos && t('videos', { n: videos })]
+              .filter(Boolean).join(' · '),
         })
         button.addEventListener('click', () => {
           if (stack) {
@@ -286,6 +290,7 @@ export default function GalleryMap({ albums, embedded = false, arriveSlug, onOpe
             <p className="arrival-sub">
               {album.destination !== placeName(arrival.group.place) && `${album.destination} · `}
               {t('photos', { n: album.photo_count })}
+              {album.video_count > 0 && ` · ${t('videos', { n: album.video_count })}`}
             </p>
             {arrival.group.albums.length > 1 && (
               <div className="arrival-trips">

@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { FACEBOOK_URL, SITE_URL, gallery, media } from '../api.js'
 import { go } from '../nav.js'
-import { countryName, t, tripDates, tripName } from '../i18n.js'
+import { countryName, t, tripDates, tripName, videoLength } from '../i18n.js'
 import { LangSwitch } from '../ui.jsx'
 
 // The map library is big: it loads only on pages that show the map
@@ -79,7 +79,10 @@ export default function AlbumPage({ slug }) {
           <div>
             <p className="eyebrow">{countryName(album.place)} · {tripDates(album.departure_date, album.return_date)}</p>
             <h1>{tripName(album)}</h1>
-            <p className="hero-sub">{album.subtitle?.bg && `${album.subtitle.bg} · `}{t('photos', { n: album.photos.length })}</p>
+            <p className="hero-sub">
+              {album.subtitle?.bg && `${album.subtitle.bg} · `}{t('photos', { n: album.photos.length })}
+              {album.videos.length > 0 && ` · ${t('videos', { n: album.videos.length })}`}
+            </p>
             <p className="hero-note hand">{t('findYourself')}</p>
           </div>
           <div className="hero-actions">
@@ -88,6 +91,30 @@ export default function AlbumPage({ slug }) {
           </div>
         </div>
       </header>
+
+      {album.videos.length > 0 && (
+        <section className="clips-band" aria-labelledby="clips-title">
+          <h2 id="clips-title">{t('watchVideo')}</h2>
+          <div className="clips-row">
+            {album.videos.map((video) => (
+              <figure key={video.id} className="clip"
+                      style={{ '--ratio': `${video.width} / ${video.height}` }}>
+                {/* preload="none": nothing is downloaded until play is pressed */}
+                <video controls playsInline preload="none" poster={media(video.poster_url)}
+                       width={video.width} height={video.height}>
+                  <source src={media(video.url)} type="video/mp4" />
+                </video>
+                <figcaption>
+                  <span className="clip-time">▶ {videoLength(video.seconds)}</span>
+                  <a className="btn line small" href={gallery.videoDownloadUrl(video.id)} download>
+                    ⬇ {t('downloadVideo')}
+                  </a>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="wall" aria-labelledby="wall-title">
         <div className="wall-head">
@@ -133,6 +160,12 @@ export default function AlbumPage({ slug }) {
         </div>
       </section>
       <footer className="foot">© Enev Group Holiday · {t('footer')} · {t('mapAttribution')} © OpenStreetMap</footer>
+
+      {/* Always in reach: the map of every trip is the heart of the gallery */}
+      <a href="/" className="map-fab" onClick={(e) => { e.preventDefault(); go('/', 'backward') }}>
+        <span aria-hidden="true" className="map-fab-icon">🗺</span>
+        <span className="map-fab-text"><strong>{t('mapButton')}</strong> <small>{t('mapButtonSub')}</small></span>
+      </a>
 
       <Lightbox album={album} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
     </article>

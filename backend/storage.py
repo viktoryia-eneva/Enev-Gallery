@@ -1,6 +1,7 @@
 """Where the photo files are kept.
 
-Two kinds, with the same calls (put, delete, url, exists, read, open):
+Two kinds, with the same calls (put, put_file, delete, url, exists, read,
+open, and get for a part of a file):
 
   LocalStorage  a folder (GALLERY_MEDIA_DIR, default backend/media), served
                 by the API at /media/<key>. For building and the demo.
@@ -16,6 +17,7 @@ R2 is used when GALLERY_R2_BUCKET is set. Its settings:
   GALLERY_R2_BUCKET, and optionally GALLERY_R2_PUBLIC_URL
 """
 import re
+import shutil
 from pathlib import Path
 from typing import BinaryIO
 
@@ -24,6 +26,10 @@ from config import setting
 KEY = re.compile(r"[a-z0-9][a-z0-9/_.-]*\Z")
 # A photo file never changes: a new photo always gets a new name
 IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def content_type(key: str) -> str:
+    return "video/mp4" if key.endswith(".mp4") else "image/jpeg"
 
 
 def check_key(key: str) -> str:
@@ -51,6 +57,14 @@ class LocalStorage:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(path.suffix + ".part")
         temporary.write_bytes(data)
+        temporary.replace(path)
+
+    def put_file(self, key: str, source: Path) -> None:
+        """A large file (a video) copied from disk, never held in memory."""
+        path = self._path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(path.suffix + ".part")
+        shutil.copyfile(source, temporary)
         temporary.replace(path)
 
     def delete(self, key: str) -> None:
@@ -97,7 +111,14 @@ class R2Storage:
     def put(self, key: str, data: bytes) -> None:
         self.client.put_object(
             Bucket=self.bucket, Key=check_key(key), Body=data,
-            ContentType="image/jpeg", CacheControl=IMMUTABLE,
+            ContentType=content_type(key), CacheControl=IMMUTABLE,
+        )
+
+    def put_file(self, key: str, source: Path) -> None:
+        """A large file (a video) sent from disk in parts."""
+        self.client.upload_file(
+            str(source), self.bucket, check_key(key),
+            ExtraArgs={"ContentType": content_type(key), "CacheControl": IMMUTABLE},
         )
 
     def delete(self, key: str) -> None:
@@ -124,6 +145,30 @@ class R2Storage:
             return self.client.get_object(Bucket=self.bucket, Key=check_key(key))["Body"]
         except self.client.exceptions.NoSuchKey:
             return None
+
+    def get(self, key: str, byte_range: str | None = None) -> dict | None:
+        """The file, or a part of it (what a video player asks for while it
+        plays): byte_range is "first-last", "first-" or "-count". Returns the
+        body, the full size and the part's first and last byte; None when the
+        file is gone; {"unsatisfiable": size} when the part lies past the end."""
+        args = {"Bucket": self.bucket, "Key": check_key(key)}
+        if byte_range:
+            args["Range"] = f"bytes={byte_range}"
+        try:
+            answer = self.client.get_object(**args)
+        except self.client.exceptions.NoSuchKey:
+            return None
+        except self.client.exceptions.ClientError as error:
+            if error.response.get("Error", {}).get("Code") == "InvalidRange":
+                size = self.client.head_object(Bucket=self.bucket, Key=args["Key"])["ContentLength"]
+                return {"unsatisfiable": size}
+            raise
+        length = answer["ContentLength"]
+        if "ContentRange" in answer:  # "bytes 0-99/1234"
+            span, _, size = answer["ContentRange"].removeprefix("bytes ").partition("/")
+            start, _, end = span.partition("-")
+            return {"body": answer["Body"], "size": int(size), "first": int(start), "last": int(end)}
+        return {"body": answer["Body"], "size": length, "first": None, "last": None}
 
 
 def default_storage() -> LocalStorage | R2Storage:

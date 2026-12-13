@@ -35,9 +35,10 @@ Read this file at the start of every session. It is the project map and the rule
 | `backend/trips.py` | Trip dates ("is it over?") and readable links (`krayova-2026-11-14`) |
 | `backend/server.py` | The live site: built web app + API under `/api` on one address; writes the Facebook/Viber tags (title, dates, 1200x630 picture) into each album page |
 | `backend/photos.py` | Upload processing: upright, max 2560 px, logo burned in bottom-right, 800 px thumb, all metadata (GPS) dropped |
+| `backend/videos.py` | Video upload: checked with FFprobe, re-packed by FFmpeg without re-encoding (faststart, all metadata/GPS dropped), poster still; up to 3 min / 300 MB |
 | `backend/places.py` | Finds a destination on the map once (OpenStreetMap Nominatim, 1 request/s, only the destination text is sent) |
 | `backend/check_r2.py` | Checks the R2 keys in local-secrets.txt (save, read, delete a test file; never prints keys) |
-| `backend/storage.py` | Photo files: a local folder (`backend/media`, served at `/media`) while building; a private Cloudflare R2 bucket (`GALLERY_R2_*`) live, still served at `/api/media` |
+| `backend/storage.py` | Photo and video files (videos served in parts for Safari): a local folder (`backend/media`, served at `/media`) while building; a private Cloudflare R2 bucket (`GALLERY_R2_*`) live, still served at `/api/media` |
 | `Dockerfile`, `render.yaml` | The live site as one Docker service on Render; secrets only in the Render dashboard |
 | `docs/PUSKANE.md` | Go-live checklist in order (accounts, real database, Render, domain, checks) |
 | `backend/assets/logo.png` | The round logo burned into photos; made by `tools/make_logo.py` from `docs/design/logo.webp` |

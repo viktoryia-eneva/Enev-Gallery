@@ -67,15 +67,17 @@ export const admin = {
   setPlace: (tripId, text) => request(`/admin/trips/${tripId}/place`, { method: 'PUT', body: { text } }),
   setCover: (tripId, photoId) => request(`/admin/trips/${tripId}/cover`, { method: 'PUT', body: { photo_id: photoId } }),
   remove: (photoId) => request(`/admin/photos/${photoId}`, { method: 'DELETE' }),
+  removeVideo: (videoId) => request(`/admin/videos/${videoId}`, { method: 'DELETE' }),
   publish: (tripId) => request(`/admin/trips/${tripId}/publish`, { method: 'POST' }),
   unpublish: (tripId) => request(`/admin/trips/${tripId}/unpublish`, { method: 'POST' }),
 }
 
-// One photo upload with progress (fetch cannot report upload progress)
-export function uploadPhoto(tripId, blob, name, onProgress) {
+// One photo or video upload with progress (fetch cannot report upload
+// progress); kind is 'photos' or 'videos'
+export function uploadFile(tripId, kind, blob, name, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${BASE}/admin/trips/${tripId}/photos`)
+    xhr.open('POST', `${BASE}/admin/trips/${tripId}/${kind}`)
     xhr.setRequestHeader('Authorization', `Bearer ${session.token()}`)
     xhr.upload.onprogress = (event) => event.lengthComputable && onProgress?.(event.loaded / event.total)
     xhr.onload = () => {
@@ -108,5 +110,6 @@ export const gallery = {
   album: (slug) => request(`/public/albums/${encodeURIComponent(slug)}`, { auth: false }),
   count: (slug, what) => request(`/public/albums/${encodeURIComponent(slug)}/${what}`, { method: 'POST', auth: false }).catch(() => null),
   downloadUrl: (photoId) => `${BASE}/public/photos/${photoId}/download`,
+  videoDownloadUrl: (videoId) => `${BASE}/public/videos/${videoId}/download`,
   zipUrl: (slug) => `${BASE}/public/albums/${encodeURIComponent(slug)}/zip`,
 }

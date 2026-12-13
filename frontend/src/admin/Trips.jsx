@@ -55,6 +55,15 @@ export default function Trips() {
         {trips && <p className="band-lede">{waiting.length ? t('waitingCount', { n: waiting.length }) : t('noneWaiting')}</p>}
       </header>
 
+      <a href="/" className="map-card">
+        <span className="map-card-icon" aria-hidden="true">🗺</span>
+        <span>
+          <strong>{t('seeMap')}</strong>
+          <small>{t('seeMapHint')}</small>
+        </span>
+        <span className="chev" aria-hidden="true">›</span>
+      </a>
+
       {error && <Status message={error} tone="error" />}
       {!trips && !error && <p className="muted pad">{t('loading')}</p>}
       {trips && trips.length === 0 && <p className="muted pad">{t('noTrips')}</p>}

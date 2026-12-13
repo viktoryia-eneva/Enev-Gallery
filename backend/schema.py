@@ -21,6 +21,7 @@ APP_TABLES = (
     "places",
     "albums",
     "photos",
+    "videos",
 )
 
 POLICY = "gallery_app_access"
@@ -99,6 +100,28 @@ def table_statements(app: str, src: str) -> list[str]:
         """,
         f"""
         CREATE INDEX IF NOT EXISTS photos_trip_idx ON {app}.photos (trip_id, position)
+        """,
+        # A short video (a trip's highlights). Uploaded as it is, only
+        # re-packed so it starts playing at once and carries no location;
+        # `poster_key` is a still from it, shown before it plays.
+        f"""
+        CREATE TABLE IF NOT EXISTS {app}.videos (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            trip_id integer NOT NULL
+                REFERENCES {app}.albums(trip_id) ON DELETE CASCADE,
+            position integer NOT NULL CHECK (position >= 0),
+            file_key text NOT NULL UNIQUE CHECK (char_length(file_key) <= 300),
+            poster_key text NOT NULL UNIQUE CHECK (char_length(poster_key) <= 300),
+            width integer NOT NULL CHECK (width > 0),
+            height integer NOT NULL CHECK (height > 0),
+            seconds real NOT NULL CHECK (seconds > 0),
+            bytes bigint NOT NULL CHECK (bytes > 0),
+            download_count integer NOT NULL DEFAULT 0 CHECK (download_count >= 0),
+            created_at timestamptz NOT NULL DEFAULT now()
+        )
+        """,
+        f"""
+        CREATE INDEX IF NOT EXISTS videos_trip_idx ON {app}.videos (trip_id, position)
         """,
         # The cover is one of the album's own photos
         f"""

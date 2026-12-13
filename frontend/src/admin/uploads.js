@@ -1,10 +1,14 @@
-// Getting photos from the phone to the server without wasting mobile data:
-// each photo is made at most 2560 px on this device first (the server does
-// the logo), then sent two at a time.
-import { uploadPhoto } from '../api.js'
+// Getting photos and videos from the phone to the server without wasting
+// mobile data: each photo is made at most 2560 px on this device first (the
+// server does the logo); a video goes as it is. Two files at a time.
+import { uploadFile } from '../api.js'
 
 const SIDE = 2560
 const AT_ONCE = 2
+// As on the server (videos.py): a 30 s phone clip is 30-50 MB
+export const MAX_VIDEO_BYTES = 300 * 1024 * 1024
+
+export const isVideo = (file) => file.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(file.name)
 
 export async function shrink(file) {
   try {
@@ -28,8 +32,9 @@ export async function shrink(file) {
   }
 }
 
-// Uploads files; onEach(photo) after every success, onProgress(done, total)
-// as bytes move. Returns the files that failed, with their errors.
+// Uploads files; onEach(item, kind) after every success ('photos' or
+// 'videos'), onProgress(done, total) as bytes move. Returns the files that
+// failed, with their errors.
 export async function uploadAll(tripId, files, { onEach, onProgress }) {
   const total = files.length
   const share = new Array(total).fill(0)
@@ -43,14 +48,19 @@ export async function uploadAll(tripId, files, { onEach, onProgress }) {
       const index = next++
       const file = files[index]
       try {
-        const blob = await shrink(file)
-        const name = file.name.replace(/\.[^.]+$/, '') + '.jpg'
-        const photo = await uploadPhoto(tripId, blob, name, (part) => {
+        const progress = (part) => {
           share[index] = Math.min(part, 0.99)
           report()
-        })
+        }
+        if (isVideo(file)) {
+          if (file.size > MAX_VIDEO_BYTES) throw Object.assign(new Error('too big'), { status: 413 })
+          onEach(await uploadFile(tripId, 'videos', file, file.name, progress), 'videos')
+        } else {
+          const blob = await shrink(file)
+          const name = file.name.replace(/\.[^.]+$/, '') + '.jpg'
+          onEach(await uploadFile(tripId, 'photos', blob, name, progress), 'photos')
+        }
         share[index] = 1
-        onEach(photo)
       } catch (error) {
         share[index] = 1
         failed.push({ file, error })

@@ -6,12 +6,17 @@ Two kinds of callers:
 
 Trips are read from the Management System table (SRC) – only their name and
 dates – and never changed. Everything the gallery writes goes to APP tables.
-Photo files go to `storage` (a folder while building, Cloudflare R2 when live).
+Photo and video files go to `storage` (a folder while building, Cloudflare
+R2 when live).
 """
+import re
+import shutil
+import tempfile
 import uuid
 import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,9 +28,10 @@ import auth
 import photos as photo_files
 import places
 import trips
+import videos as video_files
 from config import setting
 from database import APP, SRC, close_pool, get_connection
-from storage import default_storage
+from storage import content_type, default_storage
 
 FRONTEND_URL = setting("GALLERY_FRONTEND_URL", "http://localhost:5173").rstrip("/")
 # Trips before this day are never offered for an album (the gallery starts in 2026)
@@ -75,19 +81,37 @@ async def safety_headers(request, call_next):
     return response
 
 
+# One part only ("bytes=0-99", "bytes=100-", "bytes=-500"); anything else
+# gets the whole file, which is always a correct answer
+BYTE_RANGE = re.compile(r"bytes=(\d+-\d*|-\d+)")
+
 if storage.local:
     app.mount("/media", StaticFiles(directory=storage.root), name="media")
 else:
     @app.get("/media/{key:path}")
-    def media_file(key: str):
-        """A photo from the R2 bucket, at the site's own address."""
+    def media_file(key: str, byte_range: str | None = Header(default=None, alias="range")):
+        """A photo or video from the R2 bucket, at the site's own address.
+        Video players (Safari above all) ask for parts with a Range header
+        and need a 206 answer with just that part."""
+        wanted = BYTE_RANGE.fullmatch((byte_range or "").strip())
         try:
-            source = storage.open(key)
+            found = storage.get(key, wanted.group(1) if wanted else None)
         except ValueError:
-            source = None
-        if source is None:
+            found = None
+        if found is None:
             raise HTTPException(status_code=404, detail="File not found")
-        return StreamingResponse(_read_chunks(source), media_type="image/jpeg")
+        if "unsatisfiable" in found:
+            raise HTTPException(status_code=416, detail="Range not satisfiable",
+                                headers={"Content-Range": f"bytes */{found['unsatisfiable']}"})
+        headers = {"Accept-Ranges": "bytes"}
+        if found["first"] is None:
+            headers["Content-Length"] = str(found["size"])
+            return StreamingResponse(_read_chunks(found["body"]), media_type=content_type(key),
+                                     headers=headers)
+        headers["Content-Range"] = f"bytes {found['first']}-{found['last']}/{found['size']}"
+        headers["Content-Length"] = str(found["last"] - found["first"] + 1)
+        return StreamingResponse(_read_chunks(found["body"]), status_code=206,
+                                 media_type=content_type(key), headers=headers)
 
 
 # ---------------------------------------------------------------------------
@@ -153,6 +177,28 @@ def photo_json(row: dict) -> dict:
         "url": storage.url(row["file_key"]),
         "download_count": row["download_count"],
     }
+
+
+def video_json(row: dict) -> dict:
+    return {
+        "id": row["id"],
+        "width": row["width"],
+        "height": row["height"],
+        "seconds": row["seconds"],
+        "poster_url": storage.url(row["poster_key"]),
+        "url": storage.url(row["file_key"]),
+        "download_count": row["download_count"],
+    }
+
+
+def album_videos(connection, trip_id: int) -> list[dict]:
+    return connection.execute(
+        f"""
+        SELECT id, width, height, seconds, file_key, poster_key, download_count
+        FROM {APP}.videos WHERE trip_id = %s ORDER BY position, created_at
+        """,
+        (trip_id,),
+    ).fetchall()
 
 
 def place_json(row: dict) -> dict | None:
@@ -317,6 +363,7 @@ def admin_album(trip_id: int):
             f"SELECT * FROM {APP}.places WHERE id = %s", (album["place_id"],)
         ).fetchone() if album["place_id"] else None
         rows = album_photos(connection, trip_id)
+        clips = album_videos(connection, trip_id)
     return {
         "trip_id": trip_id,
         "destination": album["destination"],
@@ -328,10 +375,11 @@ def admin_album(trip_id: int):
         "needs_place": place is None,
         "cover_photo_id": album["cover_photo_id"],
         "photos": [photo_json(row) for row in rows],
+        "videos": [video_json(row) for row in clips],
         "stats": {
             "views": album["view_count"],
             "shares": album["share_count"],
-            "downloads": sum(row["download_count"] for row in rows),
+            "downloads": sum(row["download_count"] for row in rows + clips),
         },
     }
 
@@ -375,6 +423,70 @@ def upload_photo(trip_id: int, file: UploadFile = File(...)):
         storage.delete(thumb_key)
         raise
     return photo_json(row)
+
+
+@app.post("/admin/trips/{trip_id}/videos", dependencies=[Depends(require_admin)])
+def upload_video(trip_id: int, file: UploadFile = File(...)):
+    """One video per request. It goes to disk, never all into memory, is
+    re-packed without its metadata (see videos.py) and gets a poster."""
+    with get_connection() as connection:
+        album = album_or_404(connection, trip_id)
+
+    with tempfile.TemporaryDirectory(prefix="gallery-video-") as folder:
+        source, clip = Path(folder) / "upload", Path(folder) / "clip.mp4"
+        with source.open("wb") as target:
+            copied = 0
+            while chunk := file.file.read(1024 * 1024):
+                copied += len(chunk)
+                if copied > video_files.MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="The video is too big")
+                target.write(chunk)
+        try:
+            info = video_files.prepare(source, clip)
+            still = video_files.poster(clip, info["seconds"])
+        except video_files.NotAVideo as error:
+            raise HTTPException(status_code=422, detail=str(error))
+
+        video_id = uuid.uuid4()
+        file_key = f"{album['slug']}/{video_id}.mp4"
+        poster_key = f"{album['slug']}/{video_id}-p.jpg"
+        size = clip.stat().st_size
+        storage.put_file(file_key, clip)
+    storage.put(poster_key, still)
+    try:
+        with get_connection() as connection:
+            row = connection.execute(
+                f"""
+                INSERT INTO {APP}.videos
+                    (id, trip_id, position, file_key, poster_key, width, height, seconds, bytes)
+                VALUES (%s, %s,
+                        (SELECT coalesce(max(position) + 1, 0) FROM {APP}.videos WHERE trip_id = %s),
+                        %s, %s, %s, %s, %s, %s)
+                RETURNING id, width, height, seconds, file_key, poster_key, download_count
+                """,
+                (video_id, trip_id, trip_id, file_key, poster_key,
+                 info["width"], info["height"], info["seconds"], size),
+            ).fetchone()
+    except Exception:
+        storage.delete(file_key)
+        storage.delete(poster_key)
+        raise
+    return video_json(row)
+
+
+@app.delete("/admin/videos/{video_id}", dependencies=[Depends(require_admin)])
+def delete_video(video_id: uuid.UUID):
+    """Gone at once, also from a published album."""
+    with get_connection() as connection:
+        row = connection.execute(
+            f"DELETE FROM {APP}.videos WHERE id = %s RETURNING file_key, poster_key",
+            (video_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    storage.delete(row["file_key"])
+    storage.delete(row["poster_key"])
+    return {"deleted": str(video_id)}
 
 
 @app.delete("/admin/photos/{photo_id}", dependencies=[Depends(require_admin)])
@@ -476,7 +588,8 @@ PUBLIC_ALBUM = f"""
            a.subtitle_bg, a.subtitle_en, a.published_at,
            pl.name_bg, pl.name_en, pl.country_bg, pl.country_en, pl.lat, pl.lng,
            c.thumb_key AS cover_thumb_key, c.file_key AS cover_file_key,
-           (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = a.trip_id) AS photo_count
+           (SELECT count(*) FROM {APP}.photos p WHERE p.trip_id = a.trip_id) AS photo_count,
+           (SELECT count(*) FROM {APP}.videos v WHERE v.trip_id = a.trip_id) AS video_count
     FROM {APP}.albums a
     JOIN {SRC}.trips t ON t.id = a.trip_id
     LEFT JOIN {APP}.places pl ON pl.id = a.place_id
@@ -498,6 +611,7 @@ def public_album(row: dict) -> dict:
             "url": storage.url(row["cover_file_key"]),
         },
         "photo_count": row["photo_count"],
+        "video_count": row["video_count"],
     }
 
 
@@ -516,7 +630,9 @@ def public_album_page(slug: str):
         if row is None:
             raise HTTPException(status_code=404, detail="Album not found")
         rows = album_photos(connection, row["trip_id"])
-    return {**public_album(row), "photos": [photo_json(r) for r in rows]}
+        clips = album_videos(connection, row["trip_id"])
+    return {**public_album(row), "photos": [photo_json(r) for r in rows],
+            "videos": [video_json(r) for r in clips]}
 
 
 @app.post("/public/albums/{slug}/{counter}")
@@ -561,6 +677,35 @@ def download_photo(photo_id: uuid.UUID):
     return StreamingResponse(
         _read_chunks(source), media_type="image/jpeg",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@app.get("/public/videos/{video_id}/download")
+def download_video(video_id: uuid.UUID):
+    """The video as a file named after the trip, counted as one download."""
+    with get_connection() as connection:
+        row = connection.execute(
+            f"""
+            UPDATE {APP}.videos v SET download_count = download_count + 1
+            FROM {APP}.albums a
+            WHERE v.id = %s AND a.trip_id = v.trip_id AND a.status = 'published'
+            RETURNING v.file_key, v.bytes, a.slug,
+                (SELECT count(*) FROM {APP}.videos w
+                 WHERE w.trip_id = v.trip_id
+                   AND (w.position, w.created_at) < (v.position, v.created_at)) AS place_in_album
+            """,
+            (video_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    number = "" if row["place_in_album"] == 0 else f"-{row['place_in_album'] + 1}"
+    source = storage.open(row["file_key"])
+    if source is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    return StreamingResponse(
+        _read_chunks(source), media_type="video/mp4",
+        headers={"Content-Disposition": f'attachment; filename="enev-{row["slug"]}-video{number}.mp4"',
+                 "Content-Length": str(row["bytes"])},
     )
 
 

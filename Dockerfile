@@ -20,6 +20,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     GALLERY_DIST_DIR=/app/dist
 WORKDIR /app/backend
+# FFmpeg re-packs uploaded videos (no re-encoding) and takes their poster
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./

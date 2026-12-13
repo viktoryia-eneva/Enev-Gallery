@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 
 import main as api
 import trips
+import videos
 from config import setting
 from database import APP, SRC, get_connection
 
@@ -52,6 +53,8 @@ def check_live() -> None:
         raise RuntimeError("Live site, but photos would go to a local folder (set the R2 settings)")
     if not (DIST / "index.html").is_file():
         raise RuntimeError(f"Live site, but the built web app is missing: {DIST}")
+    for tool in ("ffmpeg", "ffprobe"):
+        videos._tool(tool)  # videos cannot be taken without them
 
 
 check_live()

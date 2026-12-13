@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { admin, albumLink, errorText, media, PUBLIC_URL } from '../api.js'
 import { back } from '../nav.js'
-import { countryName, placeName, t, tripDates } from '../i18n.js'
+import { countryName, placeName, t, tripDates, videoLength } from '../i18n.js'
 import { Confirm, LangSwitch, Status } from '../ui.jsx'
-import { uploadAll } from './uploads.js'
+import { isVideo, uploadAll } from './uploads.js'
 
 function PlaceLine({ album, onSaved }) {
   const [text, setText] = useState('')
@@ -54,17 +54,18 @@ function Manage({ album, setAlbum, reload, onPublished }) {
     setMessage(null)
     setUpload({ done: 0, total: files.length, failed: 0 })
     const failed = await uploadAll(album.trip_id, files, {
-      onEach: (photo) => setAlbum((current) => ({
-        ...current,
-        photos: [...current.photos, photo],
-        cover_photo_id: current.cover_photo_id || photo.id,
-      })),
+      onEach: (item, kind) => setAlbum((current) => (kind === 'videos'
+        ? { ...current, videos: [...current.videos, item] }
+        : { ...current, photos: [...current.photos, item], cover_photo_id: current.cover_photo_id || item.id })),
       onProgress: (done, total) => setUpload((current) => ({ ...current, done, total })),
     })
     failedFiles.current = failed.map((f) => f.file)
     setUpload({ done: files.length, total: files.length, failed: failed.length })
-    if (failed.some((f) => f.error.status === 422)) {
-      setMessage({ tone: 'error', text: t('errNotPhoto', { name: failed.find((f) => f.error.status === 422).file.name }) })
+    const refused = failed.find((f) => f.error.status === 422 || f.error.status === 413)
+    if (refused) {
+      const video = isVideo(refused.file)
+      const key = refused.error.status === 413 ? 'errVideoTooBig' : video ? 'errNotVideo' : 'errNotPhoto'
+      setMessage({ tone: 'error', text: t(key, { name: refused.file.name }) })
     }
   }
 
@@ -79,11 +80,11 @@ function Manage({ album, setAlbum, reload, onPublished }) {
   }
 
   async function remove(yes) {
-    const photo = removing
+    const { item, kind } = removing
     setRemoving(null)
     if (!yes) return
     try {
-      await admin.remove(photo.id)
+      await (kind === 'videos' ? admin.removeVideo(item.id) : admin.remove(item.id))
       setMessage({ tone: 'info', text: t('removed') })
       reload()
     } catch (problem) {
@@ -110,7 +111,7 @@ function Manage({ album, setAlbum, reload, onPublished }) {
   return (
     <>
       <label className={`drop ${busy ? 'busy' : ''}`}>
-        <input className="sr-only" type="file" accept="image/*" multiple disabled={busy}
+        <input className="sr-only" type="file" accept="image/*,video/*" multiple disabled={busy}
                onChange={(e) => { send([...e.target.files]); e.target.value = '' }} />
         <span className="drop-icon" aria-hidden="true">＋</span>
         <span className="drop-title">{album.photos.length ? t('addMore') : t('addPhotos')}</span>
@@ -139,11 +140,28 @@ function Manage({ album, setAlbum, reload, onPublished }) {
           <li><span aria-hidden="true">✓</span>{t('autoLogo')}</li>
           <li><span aria-hidden="true">✓</span>{t('autoSize')}</li>
           <li><span aria-hidden="true">✓</span>{t('autoGps')}</li>
+          <li><span aria-hidden="true">✓</span>{t('autoVideo')}</li>
           {where && <li><span aria-hidden="true">✓</span>{t('autoPlace', { place: where })}</li>}
         </ul>
       </div>
 
       {message && <Status message={message.text} tone={message.tone} />}
+
+      {album.videos.length > 0 && (
+        <>
+          <h2 className="section">{t('videos', { n: album.videos.length })}</h2>
+          <ul className="thumbs clips">
+            {album.videos.map((video) => (
+              <li key={video.id}>
+                <img src={media(video.poster_url)} alt="" loading="lazy" width={video.width} height={video.height} />
+                <span className="clip-len">▶ {videoLength(video.seconds)}</span>
+                <button type="button" className="x" aria-label={t('removeVideo')}
+                        onClick={() => setRemoving({ item: video, kind: 'videos' })}>✕</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2 className="section">{t('pickCover')}</h2>
       {album.photos.length === 0 && <p className="muted pad">{t('noPhotosYet')}</p>}
@@ -157,7 +175,8 @@ function Manage({ album, setAlbum, reload, onPublished }) {
                       aria-label={isCover ? t('cover') : t('makeCover')} onClick={() => makeCover(photo.id)}>
                 {isCover ? `★ ${t('cover')}` : '☆'}
               </button>
-              <button type="button" className="x" aria-label={t('removePhoto')} onClick={() => setRemoving(photo)}>✕</button>
+              <button type="button" className="x" aria-label={t('removePhoto')}
+                      onClick={() => setRemoving({ item: photo, kind: 'photos' })}>✕</button>
             </li>
           )
         })}
@@ -169,8 +188,9 @@ function Manage({ album, setAlbum, reload, onPublished }) {
         </button>
       </div>
 
-      <Confirm open={Boolean(removing)} title={t('removeQuestion')} text={t('removeText')}
-               action={t('remove')} danger onAnswer={remove} />
+      <Confirm open={Boolean(removing)}
+               title={t(removing?.kind === 'videos' ? 'removeVideoQuestion' : 'removeQuestion')}
+               text={t('removeText')} action={t('remove')} danger onAnswer={remove} />
     </>
   )
 }
@@ -278,6 +298,7 @@ export default function Album({ tripId }) {
           <p className="band-lede">
             {tripDates(album.departure_date, album.return_date)}
             {album.photos.length > 0 && ` · ${t('photos', { n: album.photos.length })}`}
+            {album.videos.length > 0 && ` · ${t('videos', { n: album.videos.length })}`}
           </p>
         )}
         {album && <PlaceLine album={album} onSaved={reload} />}

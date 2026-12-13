@@ -217,6 +217,22 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--gold-deep
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; padding: 0 14px; }
 .thumbs li { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #ddd; }
 .thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.thumbs.clips li { aspect-ratio: 9 / 16; max-width: 140px; }
+.clip-len {
+  position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 10px;
+  background: rgb(8 52 61 / 0.8); color: var(--cream); font-size: 12px; font-weight: 800;
+}
+
+/* The admin's door to the public map */
+.map-card {
+  display: flex; align-items: center; gap: 14px; margin: 14px 14px 4px; padding: 16px 18px;
+  border-radius: 18px; text-decoration: none; background: var(--teal); color: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--gold), 0 8px 22px rgb(14 79 92 / 0.2);
+}
+.map-card strong { display: block; font: 700 21px/1.2 var(--serif); color: var(--gold); }
+.map-card small { display: block; font-size: 13px; opacity: 0.85; margin-top: 2px; }
+.map-card-icon { font-size: 34px; line-height: 1; }
+.map-card .chev { margin-left: auto; font-size: 28px; color: var(--gold); }
 .thumbs li.is-cover { box-shadow: inset 0 0 0 3px var(--gold); }
 .thumbs li.is-cover img { padding: 3px; border-radius: 12px; }
 .star, .x {
@@ -402,6 +418,43 @@ a.btn { text-decoration: none; }
 .cta-actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
 .foot { text-align: center; color: var(--muted); font-size: 13px; padding: 0 20px 30px; }
 
+/* The trip's video: right under the cover, on the same deep teal */
+.clips-band { background: var(--teal-deep); color: var(--cream); padding: 6px 40px 44px; }
+.clips-band h2 { font: 700 30px var(--serif); margin-bottom: 18px; text-align: center; }
+.clips-row { display: flex; justify-content: center; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+.clip { flex: none; scroll-snap-align: center; display: grid; gap: 12px; justify-items: center; }
+.clip video {
+  display: block; height: min(72vh, 720px); width: auto; max-width: calc(100vw - 40px);
+  aspect-ratio: var(--ratio); object-fit: contain; background: #000;
+  border-radius: 18px; box-shadow: 0 0 0 3px var(--gold), 0 26px 60px rgb(0 0 0 / 0.45);
+}
+.clip figcaption { display: flex; align-items: center; gap: 14px; }
+.clip-time { color: var(--gold); font-weight: 800; }
+
+/* The way back to the map, always in reach at the bottom of the screen */
+.album-page { padding-bottom: 84px; }
+.map-fab {
+  position: fixed; z-index: 20; left: 50%; translate: -50% 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px; white-space: nowrap;
+  min-height: 60px; padding: 14px 30px; border-radius: 999px; text-decoration: none;
+  background: var(--gold); color: var(--teal-deep); font-weight: 800; font-size: 19px;
+  box-shadow: 0 0 0 3px var(--cream), 0 14px 34px rgb(8 52 61 / 0.5);
+  /* Calls attention three times after the page opens, so nobody misses it */
+  animation: map-call 1.6s ease-in-out 1.2s 3;
+  transition: transform 0.2s var(--smooth);
+}
+.map-fab:hover { transform: translateY(-2px); }
+.map-fab:active { transform: scale(0.97); }
+.map-fab:focus-visible { outline: 4px solid var(--teal-deep); outline-offset: 4px; }
+.map-fab-icon { font-size: 30px; line-height: 1; }
+.map-fab-text { display: grid; text-align: left; line-height: 1.15; }
+.map-fab-text strong { font-size: 21px; }
+.map-fab-text small { font-size: 14px; font-weight: 700; opacity: 0.85; }
+@keyframes map-call {
+  50% { box-shadow: 0 0 0 3px var(--cream), 0 0 0 12px rgb(228 163 102 / 0.45), 0 14px 34px rgb(8 52 61 / 0.5); scale: 1.06; }
+}
+
 /* ---- the lightbox ------------------------------------------------------------- */
 
 dialog.lightbox {
@@ -465,6 +518,12 @@ dialog.lightbox[open] { overflow: hidden; display: grid; grid-template-rows: aut
   .photo-wall li { margin-bottom: 8px; }
   .photo-wall button { border-radius: 10px; }
   .more { padding: 24px 10px 30px; }
+  .clips-band { padding: 4px 10px 30px; }
+  .clips-band h2 { font-size: 24px; }
+  .clip video { height: min(70vh, 640px); }
+  /* On a phone: a full-width bar at the bottom, big enough for any thumb */
+  .map-fab { left: 12px; right: 12px; translate: none; min-height: 66px; padding: 10px 16px; }
+  .album-page { padding-bottom: 96px; }
   .cta { margin: 0 10px 24px; padding: 24px 20px; flex-direction: column; text-align: center; }
   .cta-actions { margin: 0; justify-content: center; }
   .lb-top { padding: 12px 14px; font-size: 14px; }
@@ -476,7 +535,7 @@ dialog.lightbox[open] { overflow: hidden; display: grid; grid-template-rows: aut
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .floating, .arrival, .lb-stage img { animation: none; }
+  .floating, .arrival, .lb-stage img, .map-fab { animation: none; }
 }
 .map-wait { height: min(620px, 75vh); border-radius: 26px; background: var(--paper); }
 

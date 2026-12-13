@@ -51,15 +51,32 @@ class FakeS3:
     def put_object(self, Bucket, Key, Body, ContentType, CacheControl):
         self.objects[(Bucket, Key)] = (Body, ContentType, CacheControl)
 
-    def get_object(self, Bucket, Key):
+    def upload_file(self, Filename, Bucket, Key, ExtraArgs):
+        with open(Filename, "rb") as source:
+            self.put_object(Bucket, Key, source.read(), **ExtraArgs)
+
+    def get_object(self, Bucket, Key, Range=None):
         if (Bucket, Key) not in self.objects:
             raise self.exceptions.NoSuchKey()
-        return {"Body": io.BytesIO(self.objects[(Bucket, Key)][0])}
+        data = self.objects[(Bucket, Key)][0]
+        if Range is None:
+            return {"Body": io.BytesIO(data), "ContentLength": len(data)}
+        # As S3 / R2 answer "bytes=a-b", "bytes=a-" and "bytes=-n"
+        first, _, last = Range.removeprefix("bytes=").partition("-")
+        if first == "":
+            first, last = max(0, len(data) - int(last)), len(data) - 1
+        else:
+            first, last = int(first), min(int(last) if last else len(data) - 1, len(data) - 1)
+        if first >= len(data):
+            raise self.exceptions.ClientError("InvalidRange")
+        part = data[first:last + 1]
+        return {"Body": io.BytesIO(part), "ContentLength": len(part),
+                "ContentRange": f"bytes {first}-{last}/{len(data)}"}
 
     def head_object(self, Bucket, Key):
         if (Bucket, Key) not in self.objects:
             raise self.exceptions.ClientError("404")
-        return {}
+        return {"ContentLength": len(self.objects[(Bucket, Key)][0])}
 
     def delete_object(self, Bucket, Key):
         self.objects.pop((Bucket, Key), None)
@@ -99,3 +116,28 @@ def test_r2_is_chosen_only_with_all_its_settings(monkeypatch, tmp_path):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(RuntimeError, match="GALLERY_R2_SECRET_ACCESS_KEY"):
         default_storage()
+
+
+def test_r2_videos_are_saved_from_disk_and_served_in_parts(tmp_path):
+    s3 = FakeS3()
+    store = R2Storage("acc", "id", "secret", "photos", client=s3)
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"0123456789")
+    store.put_file("trip/v.mp4", clip)
+    assert s3.objects[("photos", "trip/v.mp4")][1] == "video/mp4"
+
+    whole = store.get("trip/v.mp4")
+    assert whole["body"].read() == b"0123456789" and whole["size"] == 10 and whole["first"] is None
+    part = store.get("trip/v.mp4", "2-4")
+    assert part["body"].read() == b"234" and (part["first"], part["last"], part["size"]) == (2, 4, 10)
+    assert store.get("trip/v.mp4", "-3")["body"].read() == b"789"
+    assert store.get("trip/v.mp4", "20-") == {"unsatisfiable": 10}
+    assert store.get("trip/missing.mp4") is None
+
+
+def test_local_videos_are_copied_from_disk(tmp_path):
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"video")
+    store = LocalStorage(tmp_path / "media")
+    store.put_file("trip/v.mp4", clip)
+    assert store.read("trip/v.mp4") == b"video"
